@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Pirsch in Südtirol: Jagdsimulation mit Jagdaufseher Michael, Zielfernrohr, Atemkontrolle und Jagdkalender.">
+<title>Pirsch in Südtirol</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;800&family=Barlow:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="stage" id="stage">
+  <canvas id="cv" width="1280" height="720" aria-label="Jagdrevier"></canvas>
+
+  <div class="screen title" id="titleScr">
+    <div>
+      <h1 class="logo"><small>Jagdsimulation · Südtirol</small>Pirsch</h1>
+      <p class="tagline">Herbstmorgen in den Dolomiten. Sprich das Wild an, halte die Luft an und triff sauber aufs Blatt. Nur was Jagdzeit hat, darf fallen.</p>
+      <div class="menu">
+        <button class="btn primary" id="bNew">Neues Spiel</button>
+        <button class="btn" id="bCont" hidden>Weiter als …</button>
+        <button class="btn" id="bHelp">Steuerung &amp; Quellen</button>
+        <button class="btn" id="bSound">Ton: an</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="screen" id="helpScr" hidden>
+    <div class="panel" style="width:min(100%,34em)">
+      <div class="eyebrow">Steuerung</div>
+      <h2>So jagst du</h2>
+      <div class="keys">
+        <kbd>Rechte Maustaste</kbd><span>halten = durchs Zielfernrohr zielen</span>
+        <kbd>Linke Maustaste</kbd><span>Schuss</span>
+        <kbd>Leertaste</kbd><span>halten = Luft anhalten, Absehen wird ruhig</span>
+        <kbd>Mausrad</kbd><span>Vergrößerung 2,5× bis 8×</span>
+        <kbd>R</kbd><span>Magazin nachladen</span>
+        <kbd>A</kbd> <span>/ <kbd>D</kbd> oder Maus an den Rand: Blick schwenken</span>
+        <kbd>J</kbd><span>Jagdkalender (pausiert)</span>
+        <kbd>M</kbd><span>Ton an/aus</span>
+      </div>
+      <p>Jagdzeiten vereinfacht auf ganze Monate, nach Landesgesetz Nr. 14/1987, Art. 4. Für Murmeltier und Auerhahn gab es keine eindeutige Angabe, sie fehlen deshalb.</p>
+      <p class="src">Quellen: <a href="https://www.federcaccia.org/wp-content/uploads/LEGGE-PROV.LE-14_87-PER-SITO.pdf" target="_blank" rel="noopener">L.G. 14/1987</a> · <a href="https://waidwissen.com/jagdzeiten-suedtirol" target="_blank" rel="noopener">Jagdzeiten Südtirol</a> · <a href="https://www.suedtirol.com/andere-sportarten/jagd" target="_blank" rel="noopener">suedtirol.com</a></p>
+      <button class="btn primary" id="bHelpBack">Zurück</button>
+    </div>
+  </div>
+
+  <div class="screen" id="createScr" hidden>
+    <div class="panel create" id="createPanel">
+      <canvas id="pvCan" width="240" height="240"></canvas>
+      <div class="form">
+        <div><div class="eyebrow">Schritt 1</div><h2>Dein Jäger</h2></div>
+        <div class="row"><label class="lab" for="hName">Name</label><input type="text" id="hName" maxlength="18" autocomplete="off"></div>
+        <div class="row"><span class="lab">Hautton</span><div class="opt" data-k="skin"></div></div>
+        <div class="row"><span class="lab">Haare</span><div class="opt" data-k="hair"></div></div>
+        <div class="row"><span class="lab">Bart</span><div class="opt" data-k="beard"></div></div>
+        <div class="row"><span class="lab">Kopfbedeckung</span><div class="opt" data-k="hat"></div></div>
+        <div class="row"><span class="lab">Jacke</span><div class="opt" data-k="jacket"></div></div>
+        <div><button class="btn primary" id="bCard">Jagdkarte ausstellen</button></div>
+      </div>
+    </div>
+    <div class="panel" id="cardPanel" hidden style="width:min(100%,30em)">
+      <div class="eyebrow">Schritt 2</div>
+      <h2>Deine Jagdkarte</h2>
+      <div class="karte">
+        <canvas id="kCan" width="160" height="160"></canvas>
+        <div><div class="kt">JAGDKARTE</div><div class="kn" id="kName"></div><div class="kd" id="kNr"></div><div class="kd">Revier: Südtirol · Hochwild &amp; Niederwild</div></div>
+      </div>
+      <p>Bevor du ins Revier darfst, holt dich Jagdaufseher Michael am Schießstand ab.</p>
+      <div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bRange">Zum Schießstand</button><button class="btn" id="bEdit">Jäger ändern</button></div>
+    </div>
+  </div>
+
+  <div class="screen" id="briefScr" hidden>
+    <div class="panel brief">
+      <div style="min-width:0">
+        <div class="eyebrow">Jagdhütte</div>
+        <h2>Auf die Pirsch</h2>
+        <div class="mrow"><canvas id="bCan" width="160" height="160"></canvas><div class="say" id="briefSay"></div></div>
+        <span class="lab">Monat</span>
+        <div class="months" id="months"></div>
+        <div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bHunt">Auf die Pirsch</button><button class="btn" id="bRange2">Schießstand</button><button class="btn" id="bTitle2">Titel</button></div>
+      </div>
+      <div style="min-width:0"><span class="lab" id="calHead">Jagdkalender</span><ul class="cal" id="cal"></ul></div>
+    </div>
+  </div>
+
+  <div class="screen" id="calScr" hidden>
+    <div class="panel" style="width:min(100%,26em)">
+      <div class="eyebrow">Pause</div><h2 id="calTitle">Jagdkalender</h2>
+      <ul class="cal" id="cal2"></ul>
+      <div style="margin-top:1em;display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bResume">Weiter jagen (J)</button><button class="btn" id="bQuit">Jagd beenden</button></div>
+    </div>
+  </div>
+
+  <div class="screen" id="resultScr" hidden>
+    <div class="panel res" style="width:min(100%,34em)" id="resPanel"></div>
+  </div>
+
+  <div id="dialog" hidden>
+    <canvas id="mCan" width="160" height="160"></canvas>
+    <div style="min-width:0;flex:1">
+      <div class="who">Michael<span>Jagdaufseher</span></div>
+      <div id="mText"></div>
+      <div class="acts"><button class="btn primary" id="mNext">Weiter</button><span class="task" id="mTask"></span><button class="btn" id="mSkip" style="margin-left:auto">Einführung überspringen</button></div>
+    </div>
+  </div>
+
+  <div id="touch">
+    <button class="btn" id="tAim">Zielen</button>
+    <button class="btn" id="tBreath">Atem</button>
+    <button class="btn primary" id="tShoot">Schuss</button>
+    <button class="btn" id="tReload">Laden</button>
+  </div>
+</div>
+<script src="game.js" defer></script>
+</body>
+</html>
