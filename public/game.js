@@ -168,7 +168,7 @@ function buildScenery(force){
 
 // ---------- state ----------
 let scene='title', camX=700, t=0, lastT=0;
-let animals=[], target=null, holes=[], shells=[], smoke=[];
+let animals=[], target=null, holes=[], shells=[], smoke=[], splats=[], drops=[], feathers=[];
 let aim={x:W/2,y:H/2}, inside=false, keys={};
 let rightHeld=false, aimLock=false, rightDownT=0, breathKey=false, touchAim=false, ads=0, zoom=4;
 let breath=1, gasp=0, swayA=1, hbT=0;
@@ -252,7 +252,7 @@ let c=null;
 function ell(x,y,rx,ry,rot=0){c.beginPath();c.ellipse(x,y,Math.max(rx,.1),Math.max(ry,.1),rot,0,Math.PI*2);c.fill();}
 const bodyCol=p=>winter()&&p.winter?p.winter:p.col;
 function drawQuad(a){
-  const p=SP[a.sp],{w,h,leg}=p,by=-leg-h/2,moving=a.state==='walk'||a.state==='flee',ph=a.phase,grazing=a.state==='graze';
+  const p=SP[a.sp],{w,h,leg}=p,by=-leg-h/2,moving=a.state==='walk'||a.state==='flee',ph=a.phase,grazing=a.state==='graze',lying=a.state==='lying';
   c.lineCap='round';
   if(p.type==='hare'){
     const hop=moving?Math.abs(Math.sin(ph))*10:0; c.translate(0,-hop);
@@ -262,12 +262,12 @@ function drawQuad(a){
   }
   c.strokeStyle=p.dark; c.lineWidth=p.legW;
   [-w*.33,-w*.24,w*.24,w*.33].forEach((x,i)=>{const sw=moving?Math.sin(ph+(i%2?Math.PI:0)+(i>1?Math.PI/2:0))*leg*.38:0;
-    c.beginPath(); c.moveTo(x,by+h*.2); c.lineTo(x+sw*.5,-leg*.45); c.lineTo(x+sw,0); c.stroke();});
+    c.beginPath(); if(lying){const tw=(a.tw||0)*(i%2?1:-1); c.moveTo(x,by+h*.25); c.lineTo(x+leg*.5,by+h*.4+tw); c.lineTo(x+leg*.95,by+h*.46+tw*.5);} else {c.moveTo(x,by+h*.2); c.lineTo(x+sw*.5,-leg*.45); c.lineTo(x+sw,0);} c.stroke();});
   const col=bodyCol(p);
   if(p.type==='fox'){
     c.fillStyle=col; c.save(); c.translate(-w*.48,by); c.rotate(p.wolf?.7:.25); ell(-w*.22,0,w*.28,h*.32); c.fillStyle=p.wolf?'#3e3a35':'#f3efe6'; ell(-w*.46,0,w*.07,h*.2); c.restore();
     c.fillStyle=col; ell(0,by,w*.5,h*.5); c.fillStyle='rgba(0,0,0,.12)'; ell(0,by+h*.2,w*.45,h*.25);
-    const hx=w*.5,hy=grazing?by+h*.5:by-h*.55;
+    const hx=w*.5,hy=lying?by+h*.28:grazing?by+h*.5:by-h*.55;
     c.strokeStyle=col; c.lineWidth=h*.6; c.beginPath(); c.moveTo(w*.3,by-h*.1); c.lineTo(hx-4,hy); c.stroke();
     c.fillStyle=col; ell(hx,hy,h*.5,h*.38); c.beginPath(); c.moveTo(hx+h*.3,hy-h*.2); c.lineTo(hx+h*1.05,hy+h*.12); c.lineTo(hx+h*.25,hy+h*.3); c.fill();
     c.fillStyle=p.dark; c.beginPath(); c.moveTo(hx-h*.25,hy-h*.2); c.lineTo(hx-h*.1,hy-h*.85); c.lineTo(hx+h*.15,hy-h*.25); c.fill();
@@ -277,7 +277,7 @@ function drawQuad(a){
   if(p.type==='boar'){
     c.fillStyle=col; ell(0,by,w*.5,h*.55);
     c.fillStyle=p.dark; c.beginPath(); c.moveTo(-w*.3,by-h*.45); c.lineTo(0,by-h*.72); c.lineTo(w*.3,by-h*.5); c.lineTo(w*.2,by-h*.3); c.fill();
-    const hx=w*.5,hy=grazing?by+h*.35:by+h*.05;
+    const hx=w*.5,hy=lying?by+h*.28:grazing?by+h*.35:by+h*.05;
     c.fillStyle=col; c.beginPath(); c.moveTo(w*.3,hy-h*.45); c.lineTo(hx+h*.85,hy+h*.15); c.lineTo(hx+h*.8,hy+h*.4); c.lineTo(w*.3,hy+h*.4); c.fill();
     c.fillStyle='#5a4a40'; ell(hx+h*.85,hy+h*.27,h*.08,h*.15);
     c.fillStyle='#ece4d4'; c.beginPath(); c.moveTo(hx+h*.55,hy+h*.3); c.lineTo(hx+h*.62,hy+h*.05); c.lineTo(hx+h*.66,hy+h*.3); c.fill();
@@ -286,7 +286,7 @@ function drawQuad(a){
   }
   if(p.type==='bear'){
     c.fillStyle=col; ell(0,by,w*.5,h*.55); ell(-w*.05,by-h*.35,w*.3,h*.35);
-    const hx=w*.5,hy=grazing?by+h*.35:by-h*.1;
+    const hx=w*.5,hy=lying?by+h*.28:grazing?by+h*.35:by-h*.1;
     ell(hx,hy,h*.38,h*.34); ell(hx+h*.38,hy+h*.08,h*.24,h*.16); ell(hx-h*.15,hy-h*.34,h*.12,h*.12);
     c.fillStyle='#111'; ell(hx+h*.12,hy-h*.08,2.2,2.2); ell(hx+h*.6,hy+h*.06,3,2.4); return;
   }
@@ -294,7 +294,7 @@ function drawQuad(a){
   if(p.horn==='hirsch'){c.fillStyle='#d9c29a'; ell(-w*.47,by-h*.05,w*.08,h*.32);}
   c.fillStyle=col; ell(0,by,w*.5,h*.5); c.fillStyle='rgba(0,0,0,.13)'; ell(0,by+h*.22,w*.46,h*.25); c.fillStyle='rgba(255,230,190,.10)'; ell(-w*.05,by-h*.25,w*.38,h*.18);
   if(p.horn==='gams'){c.fillStyle=p.dark; c.fillRect(-w*.3,by-h*.5,w*.6,h*.18);}
-  const hx=grazing?w*.62:w*.5, hy=grazing?by+h*.75:by-h*.95;
+  const hx=lying?w*.6:grazing?w*.62:w*.5, hy=lying?by+h*.22:grazing?by+h*.75:by-h*.95;
   c.strokeStyle=p.horn==='hirsch'?p.dark:col; c.lineWidth=h*.42; c.beginPath(); c.moveTo(w*.32,by-h*.05); c.lineTo(hx-h*.1,hy+h*.1); c.stroke();
   c.fillStyle=col; ell(hx,hy,h*.32,h*.24,.15);
   c.beginPath(); c.moveTo(hx+h*.1,hy-h*.16); c.lineTo(hx+h*.62,hy+h*.08); c.lineTo(hx+h*.55,hy+h*.2); c.lineTo(hx,hy+h*.2); c.fill();
@@ -331,12 +331,41 @@ function drawAnimal(a){
   const p=SP[a.sp];
   if(!a.bird||a.state==='dead'){c.fillStyle='rgba(0,0,0,.2)'; ell(a.x,a.y+1,(p.w||40)*.48*a.s,4.5*a.s);}
   c.save(); c.translate(a.x,a.y); c.scale(a.dir*a.s,a.s);
-  if(a.bird){ if(a.state==='dead') c.rotate(.5); drawBird(a); }
+  if(a.bird){
+    if(a.state==='dead') c.rotate(.5);
+    else if(a.state==='fall') c.rotate(a.t*9); // überschlägt sich im Fall
+    drawBird(a);
+  }
   else if(a.state==='dead'){
-    const k=Math.min(a.t/.45,1); c.beginPath(); c.rect(-400,-900,800,904); c.clip();
-    c.translate(0,-(p.leg+p.h)*k); c.scale(1,1-2*k); drawQuad(a);
-  } else drawQuad(a);
+    const t=a.t, j=a.vitalHit!==false&&t<.25?Math.sin(t/.25*Math.PI):0;      // Zeichnen: Aufbäumen
+    const rk=clamp((t-.18)/.75,0,1), re=1-Math.pow(1-rk,3);                  // Überschlag
+    const by=p.type==='hare'?-p.h*.45:-p.leg-p.h/2, rest=p.type==='hare'?-p.h*.4:-p.h*.5;
+    const lift=Math.sin(rk*Math.PI)*p.h*.7, bc=by+(rest-by)*re-lift-j*(p.leg||p.h)*.45;
+    c.translate(re*p.w*.55,0); c.translate(0,bc); c.rotate(re*Math.PI*2-j*.25); c.translate(0,-by);
+    if(rk<1) drawQuad({...a,state:'flee',phase:t*22});
+    else { const tw=t<2.6?Math.sin(t*30)*Math.max(0,2.6-t)*1.4:0; drawQuad({...a,state:p.type==='hare'?'stand':'lying',tw}); }
+    drawWound(a);
+  } else {
+    if(a.hitT!==undefined&&a.hitT<.35){ const j=Math.sin(a.hitT/.35*Math.PI); c.translate(0,-j*(p.leg||10)*.35); c.rotate(j*.18); } // Zusammenzucken
+    if(a.wounded>0) c.rotate(Math.sin(a.phase*.5)*.05); // krank flüchtend
+    drawQuad(a); drawWound(a);
+  }
   c.restore();
+}
+function drawWound(a){
+  if(!a.wound) return; const p=SP[a.sp], r=p.h*.1*(1+Math.min(1,(a.hitT||0)/3)*.6), {x,y}=a.wound;
+  c.fillStyle='#5e080c'; ell(x,y,r,r*.9); c.fillStyle='#9a1218'; ell(x-r*.2,y-r*.2,r*.55,r*.5);
+  const run=Math.min(1,(a.hitT||0)/1.5); c.fillStyle='#7a0c12'; c.beginPath(); c.moveTo(x-r*.35,y); c.quadraticCurveTo(x-r*.4,y+p.h*.35*run,x,y+p.h*.4*run+r*.3); c.quadraticCurveTo(x+r*.4,y+p.h*.35*run,x+r*.35,y); c.fill();
+}
+function drawBlood(){
+  for(const a of animals){ if(a.bird||a.state!=='dead'||a.t<.9) continue; const p=SP[a.sp], g=Math.min(1,(a.t-.9)/5), rx=p.w*.42*a.s*(.25+.75*g);
+    c.fillStyle='rgba(80,6,10,.82)'; ell(a.x+a.dir*p.w*.55*a.s,a.y+3,rx,rx*.3); c.fillStyle='rgba(140,16,22,.5)'; ell(a.x+a.dir*p.w*.5*a.s,a.y+2,rx*.6,rx*.16); }
+  for(const b of splats){ c.fillStyle='rgba(95,12,14,'+Math.min(.75,b.t*.25)+')'; ell(b.x,b.y,b.r*1.6,b.r*.55); }
+}
+function drawParticles(){
+  for(const d of drops){ c.fillStyle='rgba(150,12,18,.92)'; ell(d.x,d.y,2.4*d.s+.7,(2.4*d.s+.7)*(1+Math.min(1.5,Math.abs(d.vy)/400)),Math.atan2(d.vy,d.vx)+Math.PI/2); }
+  for(const f of feathers){ c.save(); c.translate(f.x,f.y); c.rotate(f.r); c.globalAlpha=Math.min(1,f.t); c.fillStyle=f.col; ell(0,0,5*f.s+1.5,1.6*f.s+.6); c.strokeStyle='rgba(0,0,0,.25)'; c.lineWidth=.6; c.beginPath(); c.moveTo(-5*f.s,0); c.lineTo(5*f.s,0); c.stroke(); c.restore(); }
+  c.globalAlpha=1;
 }
 
 // ---------- target (Schießstand) ----------
@@ -367,7 +396,9 @@ function drawWorld(withFg){
   c.drawImage(L.near,-camX,0);
   c.save(); c.translate(-camX,0);
   const list=[...animals].sort((a,b)=>((a.bird&&a.state!=='dead')?0:1)-((b.bird&&b.state!=='dead')?0:1)||a.y-b.y);
+  drawBlood();
   for(const a of list){ const bx=a.x; if(bx<camX-200||bx>camX+W+200) continue; drawAnimal(a); }
+  drawParticles();
   if(target) drawTarget(target);
   for(const h of holes){ c.fillStyle='rgba(70,55,40,'+(Math.min(1,h.t)*.6)+')'; ell(h.x,h.y,3,1.5); c.fillStyle='rgba(200,190,170,'+(Math.min(1,h.t)*.35)+')'; ell(h.x,h.y-6*(2-h.t),6*(2.2-h.t),4*(2.2-h.t)); }
   c.restore();
@@ -467,14 +498,23 @@ function fire(){
   smoke.push({x:ads>.6?aim.x:toScreen(-560,-5).x,y:ads>.6?H+40:toScreen(-560,-5).y,t:1.2});
   if(scene==='tutorial'){ shotAtTarget(wx,wy); return; }
   const a=animalAt(wx,wy);
-  if(a&&killcamOn&&scene==='hunt'&&ads>.6&&!a.bird&&SP[a.sp].type!=='hare'){ startKillcam(a,wx,wy); return; }
+  if(a&&killcamOn&&scene==='hunt'&&ads>.6){ startKillcam(a,wx,wy); return; }
   applyHit(a,wx,wy);
+}
+function hitFx(a,wx,wy,vital){
+  a.hitT=0; a.vitalHit=vital;
+  if(a.bird){ const p=SP[a.sp]; for(let i=0;i<12;i++){const an=Math.random()*Math.PI*2, v=40+Math.random()*120; drops.push({x:wx,y:wy,vx:Math.cos(an)*v,vy:Math.sin(an)*v,gy:a.groundY||LT+60+Math.random()*160,s:a.s});}
+    for(let i=0;i<26;i++){const an=Math.random()*Math.PI*2, v=60+Math.random()*160; feathers.push({x:wx,y:wy,vx:Math.cos(an)*v,vy:Math.sin(an)*v-40,r:Math.random()*6,vr:(Math.random()-.5)*10,t:2.4+Math.random(),col:Math.random()<.5?bodyCol(p):'#e9e4da',s:a.s});} return; }
+  a.wound={x:(wx-a.x)/(a.dir*a.s),y:(wy-a.y)/a.s};
+  const n=vital?60:38; for(let i=0;i<n;i++){const an=-Math.PI/2+(Math.random()-.5)*2.6, v=60+Math.random()*260; drops.push({x:wx,y:wy,vx:Math.cos(an)*v,vy:Math.sin(an)*v,gy:a.y-4+Math.random()*12,s:a.s*(.6+Math.random()*1.4)});}
+  for(let i=0;i<14;i++) drops.push({x:wx,y:wy,vx:(Math.random()-.5)*60,vy:-20-Math.random()*40,gy:a.y+Math.random()*4,s:a.s*1.8});
+  splats.push({x:wx,y:a.y+2,r:7*a.s,t:30});
 }
 function applyHit(a,wx,wy){
   if(a){
     const st=status(a.sp), p=SP[a.sp], vital=isVital(a,wx,wy);
     let pts=st==='open'?(vital?p.pts:Math.round(p.pts/2)):st==='closed'?-25:-50;
-    score+=pts; log.push({sp:a.sp,st,pts,vital}); sfx.hit();
+    score+=pts; log.push({sp:a.sp,st,pts,vital}); sfx.hit(); hitFx(a,wx,wy,vital);
     if(vital){ a.state=a.bird?'fall':'dead'; a.t=0; if(a.bird){a.vy=0; a.groundY=LT+20+Math.random()*180;} }
     else { a.state='flee'; a.wounded=1.4; a.dir=Math.random()<.5?1:-1; a.speed=p.speed*1.8; }
     if(st==='open') say((vital?'Waidmannsheil! Blattschuss auf '+p.name:'Treffer, aber kein Blattschuss. '+p.name+' flüchtet noch kurz')+'  +'+pts, vital?'#a4e38c':'#e5c06a');
@@ -489,10 +529,11 @@ function applyHit(a,wx,wy){
 let kc=null, killcamOn=true;
 try{ if(localStorage.getItem('pirsch_killcam')==='0') killcamOn=false; }catch(e){}
 const KC_FLY=1.25, KC_XRAY=2.7, KC_FADE=.35, KC_END=KC_FLY+KC_XRAY+KC_FADE, KC_HIT=1.05;
-function kcAnatomy(p){
+function kcAnatomy(p0){
+  const p=p0.type==='hare'?{...p0,w:p0.w*.9,leg:p0.h*.05}:p0;
   const {w,h,leg}=p, by=-leg-h/2, X=f=>f*w, Y=f=>by+f*h, rum=p.type==='deer';
-  const hx=w*.5, hy=p.type==='deer'?by-h*.95:p.type==='fox'?by-h*.55:p.type==='boar'?by+h*.05:by-h*.1;
-  const snout={deer:.62,fox:1.0,boar:.85,bear:.6}[p.type]||.6;
+  const hx=w*.5, hy=p.type==='hare'?by-h*.35:p.type==='deer'?by-h*.95:p.type==='fox'?by-h*.55:p.type==='boar'?by+h*.05:by-h*.1;
+  const snout={deer:.62,fox:1.0,boar:.85,bear:.6,hare:.38}[p.type]||.6;
   const pth=pts=>{const pa=new Path2D(); pa.moveTo(X(pts[0][0]),Y(pts[0][1])); for(let i=1;i<pts.length;i++){const q=pts[i]; pa.quadraticCurveTo(X(q[0]),Y(q[1]),X(q[2]),Y(q[3]));} pa.closePath(); return pa;};
   // Wirbelsäule: Parabel durch Kreuz, Rückenmitte, Widerrist
   const sx=[-.42,0,.38], sy=[-.30,-.40,-.36];
@@ -519,7 +560,7 @@ function kcAnatomy(p){
   const hind={hip:[X(-.36),Y(-.06)],st:[X(-.29),Y(.36)],ho:[X(-.365),-leg*.45],fe:[X(-.355),-leg*.08],to:[X(-.33),0]};
   const ribs=[]; for(let i=0;i<13;i++){const xi=X(.34-i*.031), ys=spineY(xi)+h*.05, xe=xi-w*.05;
     const ye=i<8?Y(.40+(-.08)*( (xe/w-.10)/.32 )*-1*0+.04 - Math.max(0,(xe/w-.10))*.25):Y(.30-(i-8)*.055); ribs.push({xs:xi,ys,xe,ye,cx:xi+w*.035,cy:(ys+ye)/2,trueRib:i<8});}
-  return {w,h,leg,by,X,Y,rum,O,coil,bron,papillae,spineY,front,hind,ribs,head:[hx,hy],snout,
+  return {w,h,leg,by,X,Y,rum,O,coil,bron,papillae,spineY,front,hind,ribs,head:[hx,hy],snout,hs:p.type==='hare'?.6:1,
     labels:[['lungs','Lunge',.22,-.18],['heart','Herz',.29,.24],['liver','Leber',.0,.1],['stomach',rum?'Pansen':'Magen',rum?-.22:-.14,rum?-.05:-.08],['guts','Gescheide',rum?-.40:-.3,rum?.22:.27],['kidney','Niere',-.2,-.27]]};
 }
 // Treffpunkt einordnen
@@ -658,7 +699,7 @@ function kcSkeleton(k,lw){
     b.strokeStyle='rgba(160,200,220,.45)'; b.lineWidth=h*.014; b.beginPath(); b.moveTo(r.xe,r.ye); b.lineTo(r.xe+(r.trueRib?w*.01:-w*.02),r.ye+(r.trueRib?h*.04:h*.08)); b.stroke(); }
   for(let i=0;i<7;i++){const u=i/6, x=X(.43-u*.32), y=Y(.30+u*.15); b.fillStyle=BONE; b.beginPath(); b.ellipse(x,y,w*.022,h*.03,-.3,0,Math.PI*2); b.fill();}
   // Schädel
-  {const [hx,hy]=A.head, s=A.snout; b.fillStyle=BONE; b.beginPath(); b.moveTo(hx-h*.24,hy); b.quadraticCurveTo(hx-h*.17,hy-h*.27,hx+h*.05,hy-h*.21); b.quadraticCurveTo(hx+h*.32,hy-h*.12,hx+h*s,hy+h*.05);
+  {const [hx,hy]=A.head, s=A.snout, h=A.h*(A.hs||1); b.fillStyle=BONE; b.beginPath(); b.moveTo(hx-h*.24,hy); b.quadraticCurveTo(hx-h*.17,hy-h*.27,hx+h*.05,hy-h*.21); b.quadraticCurveTo(hx+h*.32,hy-h*.12,hx+h*s,hy+h*.05);
     b.quadraticCurveTo(hx+h*s*.95,hy+h*.13,hx+h*s*.62,hy+h*.13); b.quadraticCurveTo(hx+h*.1,hy+h*.16,hx-h*.12,hy+h*.12); b.quadraticCurveTo(hx-h*.26,hy+h*.08,hx-h*.24,hy); b.fill();
     hole(hx+h*.06,hy-h*.07,h*.075,h*.065); hole(hx+h*s*.72,hy+h*.04,h*.07,h*.035); hole(hx-h*.06,hy+h*.04,h*.04,h*.03);
     b.beginPath(); b.moveTo(hx-h*.14,hy+h*.12); b.quadraticCurveTo(hx-h*.14,hy+h*.28,hx,hy+h*.27); b.lineTo(hx+h*s*.86,hy+h*.2); b.lineTo(hx+h*s*.86,hy+h*.16); b.lineTo(hx,hy+h*.18); b.closePath(); b.fill();
@@ -680,7 +721,8 @@ function kcLabels(k,xt){
   c.restore(); c.globalAlpha=1;
 }
 function startKillcam(a,wx,wy){
-  const p=SP[a.sp], A=kcAnatomy(p), lx=(wx-a.x)/(a.dir*a.s), ly=(wy-a.y)/a.s, vital=isVital(a,wx,wy);
+  if(a.bird){ const p=SP[a.sp]; kc={a,wx,wy,p,bird:true,ip:{x:wx-camX,y:wy},zMax:clamp(H*.35/(p.span*a.s),3,12),t:0,label:'',sub:''}; sfx.whoosh(); return; }
+  const p=SP[a.sp], A=kcAnatomy(p), off=p.type==='hare'?{x:p.w*.15,y:-p.h*.1}:{x:0,y:0}, lx=(wx-a.x)/(a.dir*a.s)+off.x, ly=(wy-a.y)/a.s+off.y, vital=isVital(a,wx,wy);
   const organ=kcClassify(A,lx,ly,vital), bone=kcBoneFor(A,organ,lx,ly); let [label,sub]=KC_TXT[organ];
   if(organ==='stomach'&&!A.rum) sub='Magen durchschlagen – lange Nachsuche';
   const imp={x:lx,y:ly}, dx=1, dy=.32, dl=Math.hypot(dx,dy);
@@ -690,12 +732,13 @@ function startKillcam(a,wx,wy){
   const blood=[]; for(let i=0;i<22;i++){const an=Math.atan2(dir.y,dir.x)+(Math.random()-.5)*1.1; const v=(.2+Math.random()*.7)*p.h; blood.push({x:imp.x,y:imp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v,s:.4+Math.random()*1.1});}
   const cracks=[]; if(bone) for(let i=0;i<7;i++){const an=Math.random()*Math.PI*2; const pts=[[0,0]]; let x=0,y=0; for(let k=0;k<4;k++){x+=Math.cos(an+(Math.random()-.5)*.9)*p.h*.05; y+=Math.sin(an+(Math.random()-.5)*.9)*p.h*.05; pts.push([x,y]);} cracks.push(pts);}
   const ip={x:wx-camX,y:wy}, zMax=clamp(H*.55/((p.h+p.leg)*a.s*1.7),3,14);
-  kc={a,wx,wy,p,A,imp,dir,bone,organ,label,sub,frag,blood,cracks,ip,zMax,t:0,hitFx:false,vital};
+  kc={a,wx,wy,p,A,off,imp,dir,bone,organ,label,sub,frag,blood,cracks,ip,zMax,t:0,hitFx:false,vital};
   sfx.whoosh();
 }
 function endKillcam(){ if(!kc) return; const k=kc; kc=null; applyHit(k.a,k.wx,k.wy); }
 function updateKillcam(dt){
   kc.t+=dt;
+  if(kc.bird){ if(kc.t>=KC_FLY) endKillcam(); return; }
   const xt=kc.t-KC_FLY;
   if(xt>=KC_HIT&&!kc.hitFx){ kc.hitFx=true; sfx.impact(!!kc.bone); }
   if(xt>KC_HIT){ const d=Math.min(dt,.05)*.55;
@@ -740,7 +783,7 @@ function drawKillcam(){
   // Silhouette (Fell) als blasser Umriss
   if(!kcSil){kcSil=document.createElement('canvas'); kcSil.width=W; kcSil.height=H;}
   const sc2=kcSil.getContext('2d'); sc2.setTransform(1,0,0,1,0,0); sc2.clearRect(0,0,W,H); sc2.setTransform(c.getTransform());
-  const oc=c; c=sc2; const snap={...k.a,state:'graze',phase:0,dir:1}; snap.state='stand'; drawQuad(snap); c=oc;
+  const oc=c; c=sc2; const snap={...k.a,state:'stand',phase:0,dir:1}; c.translate(k.off.x,k.off.y); drawQuad(snap); c=oc;
   sc2.setTransform(1,0,0,1,0,0); sc2.globalCompositeOperation='source-in'; sc2.fillStyle='rgba(120,200,240,1)'; sc2.fillRect(0,0,W,H); sc2.globalCompositeOperation='source-over';
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=.2; c.drawImage(kcSil,0,0); c.restore();
   kcOrgans(k,xt,lw);
@@ -824,8 +867,8 @@ function nextStep(){ clearInterval(typeTimer); if(tut.step>=STEPS.length-1){goBr
 // ---------- scenes ----------
 const SCREENS=['titleScr','helpScr','createScr','briefScr','calScr','resultScr'];
 function show(id){SCREENS.forEach(s=>$(s).hidden=s!==id); $('dialog').hidden=true; $('touch').classList.toggle('on',!id&&(scene==='hunt'||scene==='tutorial'));}
-function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; msg=null;}
-function goTitle(){ kc=null;
+function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; splats=[]; drops=[]; feathers=[]; msg=null;}
+function goTitle(){ kc=null; splats=[]; drops=[]; feathers=[];
   scene='title'; paused=false; month=5; buildScenery(); target=null; animals=[]; for(let i=0;i<5;i++) spawn(true,true);
   if(hunter){$('bCont').hidden=false; $('bCont').textContent='Weiter als '+hunter.name;} else $('bCont').hidden=true;
   show('titleScr'); $('bNew').focus({preventScroll:true});
@@ -927,13 +970,18 @@ function update(dt){
     a.t+=dt;
     if(a.state==='walk'||a.state==='flee'||a.state==='fly'){ a.x+=a.dir*a.speed*(a.bird?1:a.s)*dt; a.phase+=dt*(a.state==='flee'?14:a.bird?3:6); }
     if(a.bird&&a.state==='flee') a.y+=a.vy*dt;
-    if(a.wounded>0){a.wounded-=dt; if(a.wounded<=0){a.state='dead'; a.t=0;}}
+    if(a.hitT!==undefined) a.hitT+=dt;
+    if(a.wounded>0){a.wounded-=dt; a.bleed=(a.bleed||0)-dt; if(a.bleed<=0){a.bleed=.04; splats.push({x:a.x-a.dir*SP[a.sp].w*.1*a.s+(Math.random()-.5)*8,y:a.y+(Math.random()-.5)*5,r:(2+Math.random()*3.5)*a.s,t:30}); if(Math.random()<.5&&a.wound) drops.push({x:a.x+a.dir*a.wound.x*a.s,y:a.y+a.wound.y*a.s,vx:(Math.random()-.5)*40,vy:0,gy:a.y+Math.random()*4,s:a.s});}
+      if(a.wounded<=0){a.state='dead'; a.t=0; a.vitalHit=false;}}
     if(a.state==='walk'&&!a.bird){a.next-=dt; if(a.next<=0){a.state='graze'; a.next=1.5+Math.random()*2.5;}}
     else if(a.state==='graze'){a.next-=dt; if(a.next<=0){a.state='walk'; a.next=2+Math.random()*4; if(Math.random()<.25) a.dir*=-1;}}
     if(a.state==='fall'){a.vy+=900*dt; a.y+=a.vy*dt; a.phase+=dt*3; if(a.y>=a.groundY){a.y=a.groundY; a.state='dead'; a.t=0;}}
   }
   animals=animals.filter(a=>a.state==='dead'||(a.x>-260&&a.x<WORLD+260&&a.y>-100));
   holes.forEach(h=>h.t-=dt); holes=holes.filter(h=>h.t>0);
+  for(const d of drops){ d.vy+=900*dt; d.x+=d.vx*dt; d.y+=d.vy*dt; if(d.vy>0&&d.y>=d.gy){ d.dead=true; splats.push({x:d.x,y:d.gy,r:(1+Math.random()*2)*d.s,t:30}); } } drops=drops.filter(d=>!d.dead);
+  for(const f of feathers){ f.vx*=Math.pow(.25,dt); f.vy=f.vy*Math.pow(.3,dt)+40*dt; f.x+=(f.vx+Math.sin(f.t*4+f.r)*18)*dt; f.y+=f.vy*dt; f.r+=f.vr*dt; f.t-=dt; } feathers=feathers.filter(f=>f.t>0);
+  if(splats.length>400) splats.splice(0,splats.length-400);
   shells.forEach(s=>{s.vy+=1300*dt; s.x+=s.vx*dt; s.y+=s.vy*dt; s.r+=s.vr*dt; s.t-=dt;}); shells=shells.filter(s=>s.t>0&&s.y<H+40);
   smoke.forEach(s=>{s.t-=dt; s.y-=30*dt;}); smoke=smoke.filter(s=>s.t>0);
   if(msg){msg.t-=dt; if(msg.t<=0) msg=null;}
