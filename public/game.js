@@ -170,7 +170,7 @@ function buildScenery(force){
 let scene='title', camX=700, t=0, lastT=0;
 let animals=[], target=null, holes=[], shells=[], smoke=[];
 let aim={x:W/2,y:H/2}, inside=false, keys={};
-let rightHeld=false, breathKey=false, touchAim=false, ads=0, zoom=4;
+let rightHeld=false, aimLock=false, rightDownT=0, breathKey=false, touchAim=false, ads=0, zoom=4;
 let breath=1, gasp=0, swayA=1, hbT=0;
 let kick=0, flash=0, spent=false;
 let chamber=1, mag=4, reserve=20, bolt=-1, boltDelay=0, reloadT=-1;
@@ -338,7 +338,7 @@ function drawAnimal(a){
 }
 
 // ---------- target (Schießstand) ----------
-function makeTarget(){const y=640,s=sc(y); return {x:1300,y,s,cy:y-62*s,r:26*s,hits:[]};}
+function makeTarget(){const y=525,s=sc(y); return {x:1300,y,s,cy:y-62*s,r:26*s,hits:[]};}
 function drawTarget(T){
   const s=T.s; c.strokeStyle='#5a4130'; c.lineWidth=5*s;
   c.beginPath(); c.moveTo(T.x-28*s,T.y); c.lineTo(T.x-24*s,T.y-40*s); c.moveTo(T.x+28*s,T.y); c.lineTo(T.x+24*s,T.y-40*s); c.stroke();
@@ -496,7 +496,7 @@ function ejectShell(){ const p=toScreen(30,-20); shells.push({x:p.x,y:p.y,vx:180
 // ---------- tutorial ----------
 const STEPS=[
   {text:n=>'Servus '+n+'! I bin der Michael, Jagdaufseher hier im Revier. Bevor du mit mir auf die Pirsch gehst, schauen wir, wie du schießt.'},
-  {text:()=>'Da vorne steht die Scheibe auf 100 Meter. Halt die rechte Maustaste gedrückt, dann schaust du durchs Zielfernrohr.', task:'Rechte Maustaste halten', done:()=>tut.adsT>.6},
+  {text:()=>'Da vorne steht die Scheibe auf 100 Meter. Halt die rechte Maustaste gedrückt, dann schaust du durchs Zielfernrohr. Am Touchpad geht auch kurz rechts klicken oder E.', task:'Rechte Maustaste halten oder E', done:()=>tut.adsT>.6},
   {text:()=>'Siehst du, wie das Absehen wackelt? Das ist dein Atem und dein Puls. Halt die Leertaste, dann hältst du die Luft an. Aber nur ein paar Sekunden, sonst wird es schlimmer.', task:'Zielen + Leertaste halten', done:()=>tut.breathT>.9},
   {text:()=>'Gut so. Jetzt ruhig mit der linken Maustaste abdrücken. Nicht reißen, nur durchziehen.', task:'Linke Maustaste: Schuss', done:()=>tut.shots>=1},
   {text:()=>'Spürst du den Rückstoß? Nach jedem Schuss wird repetiert: Kammer auf, Hülse raus, neue Patrone rein. Das macht dein Jäger von selbst. Schieß noch zweimal.', task:'Noch 2 Schuss', done:()=>tut.shots>=3},
@@ -520,7 +520,7 @@ function nextStep(){ clearInterval(typeTimer); if(tut.step>=STEPS.length-1){goBr
 // ---------- scenes ----------
 const SCREENS=['titleScr','helpScr','createScr','briefScr','calScr','resultScr'];
 function show(id){SCREENS.forEach(s=>$(s).hidden=s!==id); $('dialog').hidden=true; $('touch').classList.toggle('on',!id&&(scene==='hunt'||scene==='tutorial'));}
-function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; msg=null;}
+function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; msg=null;}
 function goTitle(){
   scene='title'; paused=false; month=5; buildScenery(); target=null; animals=[]; for(let i=0;i<5;i++) spawn(true,true);
   if(hunter){$('bCont').hidden=false; $('bCont').textContent='Weiter als '+hunter.name;} else $('bCont').hidden=true;
@@ -566,7 +566,7 @@ function goHunt(){
   show(null); say('Michael: „Langsam und leise. Erst ansprechen, dann schießen.“','#ede8da',3.5);
 }
 function endHunt(){
-  scene='result'; rightHeld=false; ads=0;
+  scene='result'; rightHeld=false; aimLock=false; ads=0;
   const ok=log.filter(l=>l.st==='open'), cl=log.filter(l=>l.st==='closed'), pr=log.filter(l=>l.st==='protected'), wound=ok.filter(l=>!l.vital);
   const n=esc(hunter.name);
   const verdict=pr.length?'So geht das nicht, '+n+'. Geschützte Tiere schießt man nicht. Da wäre die Jagdkarte weg.'
@@ -585,7 +585,7 @@ function endHunt(){
 }
 function togglePause(){
   if(scene!=='hunt') return; paused=!paused;
-  if(paused){rightHeld=false; $('calTitle').textContent='Jagdkalender · '+MONTHS[month]; renderCal($('cal2'),month); show('calScr');}
+  if(paused){rightHeld=false; aimLock=false; $('calTitle').textContent='Jagdkalender · '+MONTHS[month]; renderCal($('cal2'),month); show('calScr');}
   else show(null);
 }
 
@@ -606,8 +606,8 @@ function update(dt){
   if(boltDelay>0){boltDelay-=dt; if(boltDelay<=0){boltDelay=0; if(mag>0){bolt=0; sfx.bolt();} else if(active) say('Magazin leer – R zum Nachladen','#e5aa45');}}
   if(bolt>=0){const pv=bolt; bolt+=dt/.95; if(pv<.42&&bolt>=.42&&spent){ejectShell(); spent=false;} if(bolt>=1){bolt=-1; if(mag>0&&!chamber){mag--; chamber=1;}}}
   if(reloadT>=0){reloadT+=dt/2; if(reloadT>=1){reloadT=-1; const take=Math.min(4-mag,reserve); mag+=take; reserve-=take; if(tut) tut.reloaded=true; if(!chamber&&mag>0){bolt=0; sfx.bolt();}}}
-  const busy=bolt>=0||reloadT>=0||boltDelay>.05;
-  const adsTarget=!active?0:busy?(rightHeld?.34:0):(rightHeld?1:0);
+  const wantAim=rightHeld||aimLock;
+  const adsTarget=!active?0:reloadT>=0?(wantAim?.34:0):(wantAim?1:0);
   ads+=(adsTarget-ads)*Math.min(1,dt*(adsTarget>ads?7:10));
   // breath
   const holding=breathKey&&ads>.6&&gasp<=0;
@@ -732,14 +732,22 @@ const cv=$('cv'); c=cv.getContext('2d');
 function toCanvas(e){const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H};}
 cv.addEventListener('pointermove',e=>{aim=toCanvas(e); inside=true;});
 cv.addEventListener('pointerenter',()=>{inside=true;});
-cv.addEventListener('pointerleave',()=>{inside=false; if(!touchAim) rightHeld=false;});
-cv.addEventListener('pointerdown',e=>{
-  ensureAudio(); aim=toCanvas(e); inside=true;
+cv.addEventListener('pointerleave',()=>{inside=false;});
+// Maustasten über mousedown/mouseup: diese Events kommen für JEDE Taste einzeln,
+// auch wenn schon eine andere gedrückt ist (pointerdown tut das nicht -> Schuss beim Zielen ging verloren).
+cv.addEventListener('mousedown',e=>{
+  if(performance.now()-lastTouch<800) return; // vom Finger erzeugter Klick: auf Touch schießt der Schuss-Knopf
+  ensureAudio(); aim=toCanvas(e); inside=true; e.preventDefault();
   if(document.activeElement&&document.activeElement!==document.body) document.activeElement.blur();
-  if(e.pointerType==='touch') return;
-  if(e.button===2) rightHeld=true; else if(e.button===0) fire();
+  if(e.button===2){ rightHeld=true; rightDownT=performance.now(); }
+  else if(e.button===0) fire();
 });
-window.addEventListener('pointerup',e=>{ if(e.button===2&&!touchAim) rightHeld=false; });
+window.addEventListener('mouseup',e=>{
+  if(e.button!==2||touchAim) return;
+  // kurzer Rechtsklick = Zielfernrohr an/aus (Touchpad), langer = nur solange gehalten
+  if(performance.now()-rightDownT<250) aimLock=!aimLock; else aimLock=false;
+  rightHeld=false;
+});
 $('stage').addEventListener('contextmenu',e=>e.preventDefault());
 cv.addEventListener('wheel',e=>{ if(ads>.5){e.preventDefault(); zoom=clamp(zoom-e.deltaY*.004,2.5,8);} },{passive:false});
 window.addEventListener('keydown',e=>{
@@ -748,11 +756,15 @@ window.addEventListener('keydown',e=>{
   if(k===' '&&active){e.preventDefault(); breathKey=true;}
   keys[k]=true;
   if(k==='r'&&active) startReload();
+  if((k==='e'||k==='q')&&active&&!e.repeat) aimLock=!aimLock;
+  if((k==='f'||k==='enter')&&active&&!e.repeat) fire();
   if(k==='j') togglePause();
   if(k==='m') setMute(!muted);
 });
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase(); keys[k]=false; if(k===' ') breathKey=false;});
 window.addEventListener('blur',()=>{keys={}; breathKey=false; rightHeld=false;});
+let lastTouch=0;
+cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='touch'){ lastTouch=performance.now(); aim=toCanvas(e); inside=true; } });
 // touch buttons
 $('tAim').onclick=()=>{touchAim=!touchAim; rightHeld=touchAim; $('tAim').setAttribute('aria-pressed',String(touchAim));};
 $('tBreath').addEventListener('pointerdown',e=>{e.preventDefault(); breathKey=true;});
