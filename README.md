@@ -9,13 +9,15 @@ Eine Jagdsimulation im Browser. Du erstellst deinen Jäger, übst mit Jagdaufseh
 | Taste | Aktion |
 | --- | --- |
 | Rechte Maustaste (halten) | Durchs Zielfernrohr zielen |
-| Linke Maustaste | Schuss |
+| Rechte Maustaste kurz / E | Zielfernrohr an/aus (Touchpad) |
+| Linke Maustaste / F / Enter | Schuss |
 | Leertaste (halten) | Luft anhalten |
 | Mausrad | Vergrößerung 2,5× bis 8× |
 | R | Nachladen |
 | A / D | Blick schwenken |
 | J | Jagdkalender (Pause) |
 | M | Ton an/aus |
+| K | Kugel-Kamera an/aus (Klick überspringt sie) |
 
 ## Aufbau
 

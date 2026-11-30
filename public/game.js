@@ -208,6 +208,8 @@ const sfx={
   reload(){nz(.06,1400,'bandpass',.6,.35); nz(.05,900,'bandpass',.4,.6); nz(.07,1200,'bandpass',.7,1.25); nz(.04,2600,'bandpass',.6,1.5);},
   heart(){thump(55,.13,.55);},
   hit(){thump(140,.08,.25,.12);},
+  whoosh(){nz(1.2,700,'bandpass',.35); nz(.9,2400,'bandpass',.12,.2);},
+  impact(bone){thump(55,.6,1); nz(.35,600,'lowpass',.8); if(bone){nz(.05,3800,'highpass',.9); nz(.08,2600,'bandpass',.7,.04); nz(.06,3200,'highpass',.6,.09);}},
 };
 function setMute(m){muted=m; if(master) master.gain.value=m?0:.8; $('bSound').textContent='Ton: '+(m?'aus':'an');}
 
@@ -453,7 +455,7 @@ function swayOff(){
 
 // ---------- shooting ----------
 function say(text,col='#ede8da',dur=2.4){msg={text,col,t:dur};}
-function canShoot(){return (scene==='hunt'||scene==='tutorial')&&!paused;}
+function canShoot(){return (scene==='hunt'||scene==='tutorial')&&!paused&&!kc;}
 function fire(){
   ensureAudio(); if(!canShoot()) return;
   if(bolt>=0||reloadT>=0||boltDelay>0) return;
@@ -465,6 +467,10 @@ function fire(){
   smoke.push({x:ads>.6?aim.x:toScreen(-560,-5).x,y:ads>.6?H+40:toScreen(-560,-5).y,t:1.2});
   if(scene==='tutorial'){ shotAtTarget(wx,wy); return; }
   const a=animalAt(wx,wy);
+  if(a&&killcamOn&&scene==='hunt'&&ads>.6&&!a.bird&&SP[a.sp].type!=='hare'){ startKillcam(a,wx,wy); return; }
+  applyHit(a,wx,wy);
+}
+function applyHit(a,wx,wy){
   if(a){
     const st=status(a.sp), p=SP[a.sp], vital=isVital(a,wx,wy);
     let pts=st==='open'?(vital?p.pts:Math.round(p.pts/2)):st==='closed'?-25:-50;
@@ -478,6 +484,154 @@ function fire(){
   for(const o of animals){ if(o===a||o.state==='dead'||o.state==='fall') continue;
     if(Math.abs(o.x-wx)<650){ o.state='flee'; o.dir=o.x<wx?-1:1; o.speed=SP[o.sp].speed*(o.bird?1.8:3.2); if(o.bird) o.vy=-70; } }
 }
+
+// ---------- Kugel-Kamera (Zeitlupe + Röntgenblick) ----------
+let kc=null, killcamOn=true;
+try{ if(localStorage.getItem('pirsch_killcam')==='0') killcamOn=false; }catch(e){}
+const KC_FLY=1.25, KC_XRAY=2.7, KC_FADE=.35, KC_END=KC_FLY+KC_XRAY+KC_FADE, KC_HIT=1.05;
+function kcAnatomy(p){
+  const {w,h,leg}=p, by=-leg-h/2;
+  const head=p.type==='deer'?[w*.5,by-h*.95]:p.type==='fox'?[w*.5,by-h*.55]:p.type==='boar'?[w*.62,by+h*.05]:[w*.55,by-h*.1];
+  return {w,h,leg,by,head,
+    heart:{x:w*.26,y:by+h*.2,rx:h*.13,ry:h*.15},
+    lungs:{x:w*.19,y:by-h*.06,rx:w*.16,ry:h*.27},
+    liver:{x:w*.0,y:by+h*.1,rx:w*.1,ry:h*.22},
+    gut:{x:-w*.2,y:by+h*.08,rx:w*.19,ry:h*.3},
+    ribs:Array.from({length:8},(_,i)=>w*(-.06+i*.062))};
+}
+function startKillcam(a,wx,wy){
+  const p=SP[a.sp], A=kcAnatomy(p), lx=(wx-a.x)/(a.dir*a.s), ly=(wy-a.y)/a.s, vital=isVital(a,wx,wy);
+  let organ,bone=null,label,sub;
+  if(vital){ organ=Math.hypot(lx-A.heart.x,ly-A.heart.y)<p.h*.2?'heart':'lungs'; }
+  else if(lx>p.w*.42) organ='neck';
+  else if(lx<-p.w*.24) organ='keule';
+  else if(ly<A.by-p.h*.3) organ='spine';
+  else if(lx>-p.w*.04) organ='liver';
+  else organ='gut';
+  const ribX=A.ribs.reduce((b,x)=>Math.abs(x-lx)<Math.abs(b-lx)?x:b,A.ribs[0]);
+  if(organ==='heart'||organ==='lungs'||organ==='liver') bone={x:ribX,y:ly,name:'Rippe zersplittert'};
+  if(organ==='keule') bone={x:-p.w*.3,y:clamp(ly,A.by-p.h*.1,-p.leg*.5),name:'Oberschenkelknochen gebrochen'};
+  if(organ==='neck') bone={x:lx,y:ly,name:'Halswirbel zertrümmert'};
+  if(organ==='spine') bone={x:lx,y:A.by-p.h*.38,name:'Wirbelsäule gestreift'};
+  label={heart:'HERZSCHUSS',lungs:'LUNGENSCHUSS',liver:'LEBERSCHUSS',gut:'WEIDWUNDSCHUSS',keule:'KEULENSCHUSS',neck:'TRÄGERSCHUSS',spine:'KRELLSCHUSS'}[organ];
+  sub={heart:'Herz durchschlagen – sofort verendet',lungs:'Beide Lungenflügel getroffen',liver:'Leber getroffen – Nachsuche nötig',gut:'Pansen getroffen – Wild flüchtet',keule:'Keule getroffen – Wild flüchtet',neck:'Träger getroffen',spine:'Wirbel gestreift – Wild flüchtet'}[organ];
+  const imp={x:lx,y:ly}, dx=1, dy=.32, dl=Math.hypot(dx,dy);
+  const dir={x:dx/dl,y:dy/dl};
+  const frag=[]; const bp=bone||imp;
+  for(let i=0;i<(bone?16:0);i++){const an=Math.atan2(dir.y,dir.x)+(Math.random()-.5)*1.6; const v=(.25+Math.random()*.55)*p.h; frag.push({x:bp.x,y:bp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v,r:Math.random()*6,vr:(Math.random()-.5)*8,s:.6+Math.random()*1.4});}
+  const blood=[]; for(let i=0;i<22;i++){const an=Math.atan2(dir.y,dir.x)+(Math.random()-.5)*1.1; const v=(.2+Math.random()*.7)*p.h; blood.push({x:imp.x,y:imp.y,vx:Math.cos(an)*v,vy:Math.sin(an)*v,s:.4+Math.random()*1.1});}
+  const cracks=[]; if(bone) for(let i=0;i<7;i++){const an=Math.random()*Math.PI*2; const pts=[[0,0]]; let x=0,y=0; for(let k=0;k<4;k++){x+=Math.cos(an+(Math.random()-.5)*.9)*p.h*.05; y+=Math.sin(an+(Math.random()-.5)*.9)*p.h*.05; pts.push([x,y]);} cracks.push(pts);}
+  const ip={x:wx-camX,y:wy}, zMax=clamp(H*.55/((p.h+p.leg)*a.s*1.7),3,14);
+  kc={a,wx,wy,p,A,imp,dir,bone,organ,label,sub,frag,blood,cracks,ip,zMax,t:0,hitFx:false,vital};
+  sfx.whoosh();
+}
+function endKillcam(){ if(!kc) return; const k=kc; kc=null; applyHit(k.a,k.wx,k.wy); }
+function updateKillcam(dt){
+  kc.t+=dt;
+  const xt=kc.t-KC_FLY;
+  if(xt>=KC_HIT&&!kc.hitFx){ kc.hitFx=true; sfx.impact(!!kc.bone); }
+  if(xt>KC_HIT){ const d=Math.min(dt,.05)*.55;
+    for(const f of kc.frag){f.x+=f.vx*d; f.y+=f.vy*d; f.vy+=kc.p.h*.6*d; f.r+=f.vr*d;}
+    for(const b of kc.blood){b.x+=b.vx*d; b.y+=b.vy*d; b.vy+=kc.p.h*.9*d;} }
+  if(kc.t>=KC_END) endKillcam();
+}
+const ease=u=>u<.5?2*u*u:1-Math.pow(-2*u+2,2)/2;
+function drawKillcam(){
+  const k=kc, t0=k.t;
+  if(t0<KC_FLY){
+    // 1) Zeitlupenflug hinter der Kugel
+    const u=t0/KC_FLY, e=ease(u), z=Math.exp(Math.log(k.zMax)*e);
+    const cx=W/2+(k.ip.x-W/2)*Math.min(1,u*3), cy=H/2+(k.ip.y-H/2)*Math.min(1,u*3);
+    c.save(); c.translate(W/2,H/2); c.scale(z,z); c.translate(-cx,-cy); drawWorld(false); c.restore();
+    c.fillStyle='rgba(10,14,20,'+(.25+.2*e)+')'; c.fillRect(0,0,W,H);
+    // Fahrtstreifen
+    c.save(); c.translate(W/2,H/2); c.strokeStyle='rgba(230,235,240,.22)'; c.lineWidth=2;
+    for(let i=0;i<28;i++){const an=i*2.39996, r0=120+((i*53+t0*900)%420), r1=r0+60+e*120; c.beginPath(); c.moveTo(Math.cos(an)*r0,Math.sin(an)*r0); c.lineTo(Math.cos(an)*r1,Math.sin(an)*r1); c.stroke();}
+    c.restore();
+    // Kugel (von hinten schräg), wird kleiner je weiter sie fliegt
+    const bs=58*(1-e*.7), bx=W/2-300*(1-e), by=H/2+250*(1-e);
+    for(let i=0;i<5;i++){const rr=bs*(1.2+i*.55)+((t0*160)%(bs*.55)); c.strokeStyle='rgba(220,230,240,'+(.18-i*.03)+')'; c.lineWidth=1.5; c.beginPath(); c.ellipse(bx-rr*.55,by+rr*.18,rr*.35,rr*.6,-.3,0,Math.PI*2); c.stroke();}
+    c.save(); c.translate(bx,by); c.rotate(-.3);
+    const g=c.createLinearGradient(0,-bs*.3,0,bs*.3); g.addColorStop(0,'#f2c48a'); g.addColorStop(.5,'#b8743a'); g.addColorStop(1,'#6a3e1c');
+    c.fillStyle=g; c.beginPath(); c.moveTo(-bs,-bs*.28); c.lineTo(bs*.15,-bs*.28); c.quadraticCurveTo(bs*.9,-bs*.2,bs*1.15,0); c.quadraticCurveTo(bs*.9,bs*.2,bs*.15,bs*.28); c.lineTo(-bs,bs*.28); c.closePath(); c.fill();
+    c.fillStyle='rgba(255,255,255,.35)'; c.fillRect(-bs*.9,-bs*.2,bs*1.0,bs*.07);
+    c.fillStyle='#4e2e14'; c.fillRect(-bs*1.02,-bs*.28,bs*.08,bs*.56); c.restore();
+    if(t0<.12){c.fillStyle='rgba(255,236,200,'+(1-t0/.12)*.8+')'; c.fillRect(0,0,W,H);}
+    drawKcText(0); return;
+  }
+  // 2) Röntgenblick
+  const xt=t0-KC_FLY, p=k.p, A=k.A;
+  const K0=W*.62/(p.w*1.7), zf=1+.35*ease(Math.min(1,xt/KC_XRAY));
+  const bodyC={x:p.w*.05,y:A.by-p.h*.2}, f=Math.min(1,xt/(KC_HIT+.4));
+  const cx=bodyC.x+(k.imp.x-bodyC.x)*ease(f), cy=bodyC.y+(k.imp.y-bodyC.y)*ease(f);
+  const sh=(xt>KC_HIT&&xt<KC_HIT+.35)?(1-(xt-KC_HIT)/.35)*10:0;
+  c.fillStyle='#04101a'; c.fillRect(0,0,W,H);
+  const rg=c.createRadialGradient(W/2,H/2,40,W/2,H/2,W*.65); rg.addColorStop(0,'rgba(40,110,150,.35)'); rg.addColorStop(1,'rgba(0,0,0,0)'); c.fillStyle=rg; c.fillRect(0,0,W,H);
+  c.save(); c.translate(W/2+(Math.random()-.5)*sh,H/2+(Math.random()-.5)*sh); c.scale(K0*zf,K0*zf); c.translate(-cx,-cy);
+  const S=K0*zf, lw=v=>v/S;
+  // Silhouette (Fell) als blasser Umriss
+  if(!kcSil){kcSil=document.createElement('canvas'); kcSil.width=W; kcSil.height=H;}
+  const sc2=kcSil.getContext('2d'); sc2.setTransform(1,0,0,1,0,0); sc2.clearRect(0,0,W,H); sc2.setTransform(c.getTransform());
+  const oc=c; c=sc2; const snap={...k.a,state:'graze',phase:0,dir:1}; snap.state='stand'; drawQuad(snap); c=oc;
+  sc2.setTransform(1,0,0,1,0,0); sc2.globalCompositeOperation='source-in'; sc2.fillStyle='rgba(120,200,240,1)'; sc2.fillRect(0,0,W,H); sc2.globalCompositeOperation='source-over';
+  c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=.2; c.drawImage(kcSil,0,0); c.restore();
+  // Organe
+  const hitNow=xt>KC_HIT, pulse=hitNow?Math.max(0,1-(xt-KC_HIT)/.8):0;
+  const organ=(o,col,name)=>{const on=k.organ===name&&hitNow; const s2=on?1+.18*pulse:1;
+    c.fillStyle=on?'rgba(255,60,50,'+(.55+.4*pulse)+')':col; c.beginPath(); c.ellipse(o.x,o.y,o.rx*s2,o.ry*s2,0,0,Math.PI*2); c.fill();
+    c.strokeStyle=on?'rgba(255,170,150,.9)':'rgba(230,240,250,.25)'; c.lineWidth=lw(1.5); c.stroke();};
+  organ(A.gut,'rgba(150,170,90,.32)','gut'); organ(A.liver,'rgba(170,70,70,.4)','liver');
+  organ({x:A.lungs.x-A.lungs.rx*.35,y:A.lungs.y,rx:A.lungs.rx*.62,ry:A.lungs.ry},'rgba(230,130,150,.35)','lungs');
+  organ({x:A.lungs.x+A.lungs.rx*.35,y:A.lungs.y+2,rx:A.lungs.rx*.6,ry:A.lungs.ry*.92},'rgba(230,130,150,.35)','lungs');
+  organ(A.heart,'rgba(220,60,70,.55)','heart');
+  // Skelett
+  c.strokeStyle='rgba(235,240,245,.85)'; c.lineCap='round'; c.lineJoin='round';
+  const {w,h,leg,by,head}=A;
+  c.lineWidth=lw(7); c.beginPath(); c.moveTo(-w*.55,by-h*.22); c.quadraticCurveTo(0,by-h*.5,w*.36,by-h*.36); c.lineTo(head[0]-h*.15,head[1]+h*.1); c.stroke();
+  c.lineWidth=lw(2.5); for(let i=0;i<14;i++){const u2=i/13, x=-w*.5+u2*w*.86; c.beginPath(); c.moveTo(x,by-h*.36-Math.sin(u2*Math.PI)*h*.1); c.lineTo(x,by-h*.48-Math.sin(u2*Math.PI)*h*.1); c.stroke();}
+  c.lineWidth=lw(3.2);
+  for(const rx of A.ribs){ c.beginPath(); c.moveTo(rx,by-h*.4); c.bezierCurveTo(rx+w*.07,by-h*.1,rx+w*.06,by+h*.25,rx+w*.02,by+h*.4); c.stroke(); }
+  c.lineWidth=lw(4); c.beginPath(); c.moveTo(w*.22,by+h*.42); c.lineTo(w*.45,by+h*.3); c.stroke();
+  c.fillStyle='rgba(235,240,245,.3)'; c.beginPath(); c.moveTo(w*.33,by-h*.38); c.lineTo(w*.24,by-h*.36); c.lineTo(w*.23,by+h*.1); c.lineTo(w*.3,by+h*.12); c.closePath(); c.fill();
+  c.beginPath(); c.ellipse(-w*.37,by-h*.12,w*.1,h*.2,.4,0,Math.PI*2); c.fill();
+  c.lineWidth=lw(5); [[-w*.33,-w*.36],[-w*.24,-w*.27],[w*.24,w*.27],[w*.33,w*.36]].forEach(([x0,x1])=>{c.beginPath(); c.moveTo(x0,by+h*.1); c.lineTo(x1,-leg*.45); c.lineTo(x0,0); c.stroke();});
+  c.fillStyle='rgba(235,240,245,.6)'; c.beginPath(); c.ellipse(head[0]+h*.12,head[1]+h*.02,h*.3,h*.13,.3,0,Math.PI*2); c.fill();
+  c.fillStyle='#04101a'; c.beginPath(); c.ellipse(head[0]+h*.06,head[1]-h*.03,h*.045,h*.04,0,0,Math.PI*2); c.fill();
+  // Knochenbruch
+  if(k.bone&&hitNow){ const g2=Math.min(1,(xt-KC_HIT)/.25);
+    c.save(); c.translate(k.bone.x,k.bone.y); c.strokeStyle='rgba(255,90,70,.95)'; c.lineWidth=lw(2);
+    for(const cr of k.cracks){ c.beginPath(); cr.forEach(([x,y],i)=>i?c.lineTo(x*g2,y*g2):c.moveTo(0,0)); c.stroke(); }
+    c.fillStyle='rgba(255,120,90,'+(.6*pulse)+')'; c.beginPath(); c.arc(0,0,h*.08*(1+pulse),0,Math.PI*2); c.fill(); c.restore();
+    c.fillStyle='rgba(240,236,225,.95)';
+    for(const fr of k.frag){ c.save(); c.translate(fr.x,fr.y); c.rotate(fr.r); c.beginPath(); c.moveTo(-lw(4)*fr.s,0); c.lineTo(0,-lw(2.5)*fr.s); c.lineTo(lw(5)*fr.s,lw(1)*fr.s); c.lineTo(0,lw(2.5)*fr.s); c.closePath(); c.fill(); c.restore(); }
+  }
+  // Schusskanal + Blut
+  const sp={x:k.imp.x-k.dir.x*w*1.1,y:k.imp.y-k.dir.y*w*1.1}, ep={x:k.imp.x+k.dir.x*w*.9,y:k.imp.y+k.dir.y*w*.9};
+  let bpos; if(xt<KC_HIT){const u=Math.max(0,xt/KC_HIT); bpos={x:sp.x+(k.imp.x-sp.x)*u,y:sp.y+(k.imp.y-sp.y)*u};}
+  else {const u=Math.min(1,(xt-KC_HIT)/1.1); bpos={x:k.imp.x+(ep.x-k.imp.x)*u,y:k.imp.y+(ep.y-k.imp.y)*u};}
+  if(hitNow){ const cl=Math.min(1,w*.3/Math.max(1e-3,Math.hypot(bpos.x-k.imp.x,bpos.y-k.imp.y))); c.strokeStyle='rgba(150,20,25,.85)'; c.lineWidth=lw(4); c.beginPath(); c.moveTo(k.imp.x,k.imp.y); c.lineTo(k.imp.x+(bpos.x-k.imp.x)*cl,k.imp.y+(bpos.y-k.imp.y)*cl); c.stroke();
+    c.fillStyle='rgba(170,20,30,.85)'; for(const b of k.blood){ c.beginPath(); c.arc(b.x,b.y,lw(3)*b.s,0,Math.PI*2); c.fill(); }
+    const ringR=(xt-KC_HIT)*h*.9; if(ringR<h*.7){c.strokeStyle='rgba(200,230,255,'+(1-ringR/(h*.7))*.6+')'; c.lineWidth=lw(2); c.beginPath(); c.arc(k.imp.x,k.imp.y,ringR,0,Math.PI*2); c.stroke();} }
+  // Kugel
+  const tr=c.createLinearGradient(bpos.x-k.dir.x*w*.3,bpos.y-k.dir.y*w*.3,bpos.x,bpos.y); tr.addColorStop(0,'rgba(255,220,160,0)'); tr.addColorStop(1,'rgba(255,220,160,.7)');
+  c.strokeStyle=tr; c.lineWidth=lw(3); c.beginPath(); c.moveTo(bpos.x-k.dir.x*w*.3,bpos.y-k.dir.y*w*.3); c.lineTo(bpos.x,bpos.y); c.stroke();
+  c.save(); c.translate(bpos.x,bpos.y); c.rotate(Math.atan2(k.dir.y,k.dir.x)); const bl=lw(16);
+  c.fillStyle=hitNow?'#d49a5a':'#e9b06a'; c.beginPath(); c.moveTo(-bl,-bl*.28); c.lineTo(bl*.2,-bl*.28); c.quadraticCurveTo(bl*.8,-bl*.2,bl,0); c.quadraticCurveTo(bl*.8,bl*.2,bl*.2,bl*.28); c.lineTo(-bl,bl*.28); c.closePath(); c.fill(); c.restore();
+  c.restore();
+  // Rasterlinien wie Röntgenbild
+  c.fillStyle='rgba(120,200,240,.035)'; for(let y=0;y<H;y+=4) c.fillRect(0,y,W,1);
+  if(xt<.18){c.fillStyle='rgba(200,235,255,'+(1-xt/.18)*.9+')'; c.fillRect(0,0,W,H);}
+  drawKcText(xt);
+  if(t0>KC_FLY+KC_XRAY){c.fillStyle='rgba(0,0,0,'+Math.min(1,(t0-KC_FLY-KC_XRAY)/KC_FADE)+')'; c.fillRect(0,0,W,H);}
+}
+let kcSil=null;
+function drawKcText(xt){
+  c.textAlign='right'; c.font='600 14px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText('Klick / Taste = überspringen · K = Kugel-Kamera aus',W-28,40);
+  if(xt>KC_HIT+.15){ const a2=Math.min(1,(xt-KC_HIT-.15)/.3); c.globalAlpha=a2; c.textAlign='center';
+    c.font='800 54px "Barlow Condensed", system-ui, sans-serif'; c.fillStyle='rgba(0,0,0,.45)'; c.fillRect(W/2-360,H-150,720,82); c.fillStyle=kc.vital?'#ff6a55':'#f0b84a'; c.fillText(kc.label,W/2,H-100);
+    c.font='600 20px Barlow, system-ui, sans-serif'; c.fillStyle='#e6eef4'; c.fillText(kc.sub+(kc.bone?' · '+kc.bone.name:''),W/2,H-76); c.globalAlpha=1; }
+}
+
 function shotAtTarget(wx,wy){
   const T=target; const dx=wx-T.x, dy=wy-T.cy, d=Math.hypot(dx,dy)/T.r;
   tut.shots++;
@@ -521,7 +675,7 @@ function nextStep(){ clearInterval(typeTimer); if(tut.step>=STEPS.length-1){goBr
 const SCREENS=['titleScr','helpScr','createScr','briefScr','calScr','resultScr'];
 function show(id){SCREENS.forEach(s=>$(s).hidden=s!==id); $('dialog').hidden=true; $('touch').classList.toggle('on',!id&&(scene==='hunt'||scene==='tutorial'));}
 function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; msg=null;}
-function goTitle(){
+function goTitle(){ kc=null;
   scene='title'; paused=false; month=5; buildScenery(); target=null; animals=[]; for(let i=0;i<5;i++) spawn(true,true);
   if(hunter){$('bCont').hidden=false; $('bCont').textContent='Weiter als '+hunter.name;} else $('bCont').hidden=true;
   show('titleScr'); $('bNew').focus({preventScroll:true});
@@ -565,7 +719,7 @@ function goHunt(){
   score=0; timeLeft=150; log=[]; spawnT=1; for(let i=0;i<3;i++) spawn(false,true);
   show(null); say('Michael: „Langsam und leise. Erst ansprechen, dann schießen.“','#ede8da',3.5);
 }
-function endHunt(){
+function endHunt(){ kc=null;
   scene='result'; rightHeld=false; aimLock=false; ads=0;
   const ok=log.filter(l=>l.st==='open'), cl=log.filter(l=>l.st==='closed'), pr=log.filter(l=>l.st==='protected'), wound=ok.filter(l=>!l.vital);
   const n=esc(hunter.name);
@@ -593,6 +747,7 @@ function togglePause(){
 function update(dt){
   t+=dt;
   if(paused) return;
+  if(kc){ updateKillcam(dt); return; }
   const active=scene==='hunt'||scene==='tutorial';
   // camera
   if(scene==='title'||scene==='brief'||scene==='create'||scene==='result') camX=clamp((WORLD-W)/2+Math.sin(t*.04)*600,0,WORLD-W);
@@ -706,6 +861,7 @@ function drawHUD(){
 }
 function draw(){
   c.setTransform(1,0,0,1,0,0);
+  if(kc){ drawKillcam(); return; }
   const active=scene==='hunt'||scene==='tutorial';
   let shx=0,shy=0; if(kick>.5&&ads<.6){shx=(Math.random()-.5)*10*kick; shy=(Math.random()-.5)*10*kick;}
   c.save(); c.translate(shx,shy);
@@ -737,6 +893,7 @@ cv.addEventListener('pointerleave',()=>{inside=false;});
 // auch wenn schon eine andere gedrückt ist (pointerdown tut das nicht -> Schuss beim Zielen ging verloren).
 cv.addEventListener('mousedown',e=>{
   if(performance.now()-lastTouch<800) return; // vom Finger erzeugter Klick: auf Touch schießt der Schuss-Knopf
+  if(kc){ e.preventDefault(); endKillcam(); return; }
   ensureAudio(); aim=toCanvas(e); inside=true; e.preventDefault();
   if(document.activeElement&&document.activeElement!==document.body) document.activeElement.blur();
   if(e.button===2){ rightHeld=true; rightDownT=performance.now(); }
@@ -753,6 +910,8 @@ cv.addEventListener('wheel',e=>{ if(ads>.5){e.preventDefault(); zoom=clamp(zoom-
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); const active=scene==='hunt'||scene==='tutorial';
   if(e.target&&e.target.tagName==='INPUT') return;
+  if(e.key.toLowerCase()==='k'){ killcamOn=!killcamOn; try{localStorage.setItem('pirsch_killcam',killcamOn?'1':'0');}catch(_){} if(kc) endKillcam(); say('Kugel-Kamera '+(killcamOn?'an':'aus'),'#ede8da',1.6); return; }
+  if(kc){ if(!e.repeat){ e.preventDefault(); endKillcam(); } return; }
   if(k===' '&&active){e.preventDefault(); breathKey=true;}
   keys[k]=true;
   if(k==='r'&&active) startReload();
