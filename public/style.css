@@ -74,5 +74,16 @@ kbd{font-family:var(--body);font-size:.85em;border:1px solid var(--line);border-
 #touch{position:absolute;right:1.5cqw;bottom:2cqh;display:none;gap:.5em;font-size:clamp(11px,1.6cqw,16px)}
 #touch button{min-width:4.2em;min-height:3em}
 @media (pointer:coarse){#touch.on{display:flex}}
+.touchOnly{display:none}
+@media (pointer:coarse){.touchOnly{display:block}}
+#rotate{display:none}
+@media (pointer:coarse) and (orientation:portrait){
+  #rotate{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;background:#0d130f;color:#ede8da;font-family:var(--body);padding:24px}
+  #rotate b{display:block;font-family:var(--display);font-size:28px;letter-spacing:.04em;text-transform:uppercase;margin-top:18px}
+  #rotate span{color:#a9a48f}
+  .rotIcon{width:56px;height:92px;margin:0 auto;border:4px solid #d9a94e;border-radius:12px;animation:rot 2.2s ease-in-out infinite}
+  @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+}
+@media (pointer:coarse){#touch button{min-width:5em;min-height:3.4em;touch-action:manipulation}}
 @media (max-width:700px){.create,.brief{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

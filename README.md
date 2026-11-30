@@ -19,6 +19,8 @@ Eine Jagdsimulation im Browser. Du erstellst deinen Jäger, übst mit Jagdaufseh
 | M | Ton an/aus |
 | K | Kugel-Kamera an/aus (Klick überspringt sie) |
 
+**Handy:** quer halten (Knopf „Vollbild“ im Titel). Finger ziehen = Fadenkreuz bewegen, am Rand schwenken. Knöpfe: Zielen, Atem (halten), Schuss, Laden. Tippen überspringt die Kugel-Kamera.
+
 ## Aufbau
 
 - `public/index.html` – Seite und Menüs

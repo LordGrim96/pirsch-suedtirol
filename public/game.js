@@ -903,7 +903,7 @@ function update(dt){
   if(scene==='title'||scene==='brief'||scene==='create'||scene==='result') camX=clamp((WORLD-W)/2+Math.sin(t*.04)*600,0,WORLD-W);
   if(active){
     let pan=0; if(keys.a||keys.arrowleft) pan-=1; if(keys.d||keys.arrowright) pan+=1;
-    if(inside&&!touchAim){const e=80; if(aim.x<e) pan-=(e-aim.x)/e; if(aim.x>W-e) pan+=(aim.x-(W-e))/e;}
+    if((inside&&!touchAim)||touchDrag){const e=80; if(aim.x<e) pan-=(e-aim.x)/e; if(aim.x>W-e) pan+=(aim.x-(W-e))/e;}
     camX=clamp(camX+pan*650*dt*(ads>.6?.3:1),0,WORLD-W);
   }
   // gun state
@@ -1036,7 +1036,11 @@ function frame(ts){ const dt=Math.min(.05,(ts-lastT)/1000||0); lastT=ts; update(
 // ---------- input ----------
 const cv=$('cv'); c=cv.getContext('2d');
 function toCanvas(e){const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H};}
-cv.addEventListener('pointermove',e=>{aim=toCanvas(e); inside=true;});
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'){ // Handy: Finger ziehen bewegt das Fadenkreuz relativ, damit der Finger das Wild nicht verdeckt
+    if(!touchDrag) return; const q=toCanvas(e), f=ads>.6?.45:1.1;
+    aim={x:clamp(aim.x+(q.x-touchDrag.x)*f,0,W),y:clamp(aim.y+(q.y-touchDrag.y)*f,0,H)}; touchDrag=q; inside=true; return; }
+  aim=toCanvas(e); inside=true;});
 cv.addEventListener('pointerenter',()=>{inside=true;});
 cv.addEventListener('pointerleave',()=>{inside=false;});
 // Maustasten über mousedown/mouseup: diese Events kommen für JEDE Taste einzeln,
@@ -1072,8 +1076,13 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase(); keys[k]=false; if(k===' ') breathKey=false;});
 window.addEventListener('blur',()=>{keys={}; breathKey=false; rightHeld=false;});
-let lastTouch=0;
-cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='touch'){ lastTouch=performance.now(); aim=toCanvas(e); inside=true; } });
+let lastTouch=0, touchDrag=null;
+cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; lastTouch=performance.now(); ensureAudio();
+  if(kc){ endKillcam(); return; }
+  touchDrag=toCanvas(e); inside=true; });
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{ if(e.pointerType==='touch') touchDrag=null; }));
+// Vollbild + Querformat (Handy)
+$('bFull').onclick=async()=>{ ensureAudio(); try{ const el=document.documentElement; if(!document.fullscreenElement){ await (el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen&&el.webkitRequestFullscreen()); if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape').catch(()=>{}); } else await document.exitFullscreen(); }catch(_){} };
 // touch buttons
 $('tAim').onclick=()=>{touchAim=!touchAim; rightHeld=touchAim; $('tAim').setAttribute('aria-pressed',String(touchAim));};
 $('tBreath').addEventListener('pointerdown',e=>{e.preventDefault(); breathKey=true;});
