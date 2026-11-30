@@ -1,0 +1,16 @@
+# Secrets / lokale Einstellungen
+.env
+.env.*
+*.key
+*.pem
+.dev.vars
+.claude/settings.local.json
+
+# Cloudflare / Node
+.wrangler/
+node_modules/
+
+# System
+.DS_Store
+Thumbs.db
+desktop.ini
