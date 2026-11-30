@@ -1,0 +1,12 @@
+{
+  // Cloudflare Worker: liefert nur die statischen Spieldateien aus public/ aus
+  "name": "pirsch-suedtirol",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  },
+  // öffentliche Adresse pirsch-suedtirol.<konto>.workers.dev einschalten
+  "workers_dev": true,
+  "preview_urls": false
+}
