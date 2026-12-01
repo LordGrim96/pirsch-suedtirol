@@ -1147,7 +1147,7 @@ $('bEdit').onclick=()=>{$('cardPanel').hidden=true; $('createPanel').hidden=fals
 // Tutorial (goTutorial) vorerst aus: stattdessen Info-Bildschirm
 const goInfo=()=>{scene='brief'; show('infoScr');};
 $('bRange').onclick=()=>{hunterPortrait=mk(120,120); portrait(hunterPortrait,look(hunter)); goInfo();};
-$('bInfoGo').onclick=goBrief;
+$('bInfoGo').onclick=goHunt; // direkt auf die Jagd (Monat aus dem Titel: Oktober)
 $('bRange2').onclick=goInfo; $('bTitle2').onclick=goTitle;
 $('bHunt').onclick=goHunt;
 $('mNext').onclick=nextStep; $('mSkip').onclick=goBrief;
