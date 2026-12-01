@@ -865,7 +865,7 @@ function showStep(){
 function nextStep(){ clearInterval(typeTimer); if(tut.step>=STEPS.length-1){goBrief(); return;} tut.step++; showStep(); }
 
 // ---------- scenes ----------
-const SCREENS=['titleScr','helpScr','createScr','briefScr','calScr','resultScr'];
+const SCREENS=['titleScr','helpScr','infoScr','createScr','briefScr','calScr','resultScr'];
 function show(id){SCREENS.forEach(s=>$(s).hidden=s!==id); $('dialog').hidden=true; $('touch').classList.toggle('on',!id&&(scene==='hunt'||scene==='tutorial'));}
 function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; splats=[]; drops=[]; feathers=[]; msg=null;}
 function goTitle(){ kc=null; splats=[]; drops=[]; feathers=[];
@@ -1144,8 +1144,11 @@ $('bSound').onclick=()=>{ensureAudio(); setMute(!muted);};
 $('hName').addEventListener('input',()=>{draft.name=$('hName').value;});
 $('bCard').onclick=issueCard;
 $('bEdit').onclick=()=>{$('cardPanel').hidden=true; $('createPanel').hidden=false; renderOpts();};
-$('bRange').onclick=()=>{hunterPortrait=mk(120,120); portrait(hunterPortrait,look(hunter)); goTutorial();};
-$('bRange2').onclick=goTutorial; $('bTitle2').onclick=goTitle;
+// Tutorial (goTutorial) vorerst aus: stattdessen Info-Bildschirm
+const goInfo=()=>{scene='brief'; show('infoScr');};
+$('bRange').onclick=()=>{hunterPortrait=mk(120,120); portrait(hunterPortrait,look(hunter)); goInfo();};
+$('bInfoGo').onclick=goBrief;
+$('bRange2').onclick=goInfo; $('bTitle2').onclick=goTitle;
 $('bHunt').onclick=goHunt;
 $('mNext').onclick=nextStep; $('mSkip').onclick=goBrief;
 $('bResume').onclick=togglePause; $('bQuit').onclick=()=>{paused=false; endHunt();};
