@@ -47,6 +47,30 @@ function rollWeather(){
   wind={dir:Math.random()<.5?-1:1,str:Math.min(1,(revier==='alm'?.3:.1)+Math.random()*.6)};
 }
 const snowy=()=>season()==='winter'||weather==='schnee';
+const RIFLES={r243:{name:'Repetierer .243 Win',lv:1,sway:1,woundT:[3.8,6],info:'leicht, flach schießend'},
+  r308:{name:'Repetierer .308 Win',lv:2,sway:.9,woundT:[2.2,3.6],info:'mehr Wirkung, kürzere Flucht'},
+  r764:{name:'Bergstutzen 7×64',lv:4,sway:.75,woundT:[1.4,2.4],info:'ruhig, für weite Bergschüsse'}};
+const SCOPES={s8:{name:'2,5–8×',lv:1,z:[2.5,8]},s12:{name:'3–12×',lv:3,z:[3,12]},s16:{name:'4–16× Leuchtabsehen',lv:5,z:[4,16],lit:true}};
+const LVXP=[0,80,200,380,620,950,1400,2000];
+let prof={xp:0,book:[],best:[],equip:{rifle:'r243',scope:'s8'}};
+try{const v=JSON.parse(localStorage.getItem('pirsch-profil')||'null'); if(v&&typeof v.xp==='number') prof={...prof,...v,equip:{...prof.equip,...(v.equip||{})}};}catch(e){}
+const saveProf=()=>{try{localStorage.setItem('pirsch-profil',JSON.stringify(prof));}catch(e){}};
+const levelOf=xp=>LVXP.filter(v=>xp>=v).length;
+const rifle=()=>RIFLES[prof.equip.rifle]||RIFLES.r243, scope=()=>SCOPES[prof.equip.scope]||SCOPES.s8;
+const hasStick=()=>levelOf(prof.xp)>=2;
+// Trophäenbewertung (vereinfacht nach CIC-Punkten)
+const TROPHY={hirsch:{min:150,max:225,m:[170,190,210],u:'CIC',ends:[8,16]},reh:{min:85,max:140,m:[105,115,130],u:'CIC',ends:[2,6]},
+  gams:{min:88,max:118,m:[100,105,110],u:'CIC'},wildschwein:{min:95,max:128,m:[110,115,120],u:'CIC'},fuchs:{min:21.5,max:26,m:[23.5,24.5,25],u:'CIC'}};
+const KG={hirsch:[120,190],reh:[14,22],gams:[22,38],wildschwein:[45,110],fuchs:[5,8],feldhase:[3,5],schneehase:[2.5,4],birkhahn:[1,1.4],steinhuhn:[.5,.7],schneehuhn:[.4,.6]};
+function makeTrophy(sp){
+  const T=TROPHY[sp], k=KG[sp]||[1,2], kg=Math.round((k[0]+Math.random()*(k[1]-k[0]))*10)/10;
+  if(!T) return {kg};
+  const u=Math.pow(Math.random(),1.6+(month<2?.6:0)), cic=Math.round((T.min+u*(T.max-T.min))*10)/10;
+  const medal=cic>=T.m[2]?'gold':cic>=T.m[1]?'silber':cic>=T.m[0]?'bronze':null;
+  const ends=T.ends?2*Math.round((T.ends[0]+u*(T.ends[1]-T.ends[0]))/2):null;
+  return {kg,cic,medal,ends};
+}
+const shotName=o=>o==='bird'?'Treffer':KC_TXT[o]?KC_TXT[o][0][0]+KC_TXT[o][0].slice(1).toLowerCase():'Treffer';
 const winter=()=>snowy();
 
 // ---------- hunter ----------
@@ -587,7 +611,7 @@ function drawRifle(){
 
 // ---------- sway & breath ----------
 function swayOff(){
-  const A=swayA*1.5*(mode==='hochsitz'?.42:crouch?.72:1)*(window.__rest||1), hb=Math.pow(Math.max(0,Math.sin(t*7.2)),10)*1.4*Math.max(.3,swayA);
+  const A=swayA*1.5*(mode==='hochsitz'?.42:crouch?(hasStick()?.55:.72):1)*rifle().sway, hb=Math.pow(Math.max(0,Math.sin(t*7.2)),10)*1.4*Math.max(.3,swayA);
   return {x:A*(Math.sin(t*.8)*3+Math.sin(t*1.9+1.3)*1.5+Math.sin(t*3.3)*.5),
           y:A*(Math.cos(t*.7)*2.2+Math.sin(t*2.3+.4)*1.2)+hb-kick*24};
 }
@@ -626,9 +650,9 @@ function applyHit(a,wx,wy){
   if(a){
     const st=status(a.sp), p=SP[a.sp], vital=isVital(a,wx,wy);
     let pts=st==='open'?(vital?p.pts:Math.round(p.pts/2)):st==='closed'?-25:-50;
-    score+=pts; log.push({sp:a.sp,st,pts,vital}); sfx.hit(); hitFx(a,wx,wy,vital);
+    score+=pts; log.push({sp:a.sp,st,pts,vital,a,organ:hitInfo(a,wx,wy).organ}); sfx.hit(); hitFx(a,wx,wy,vital);
     if(vital){ a.state=a.bird?'fall':'dead'; a.t=0; if(a.bird){a.vy=0; a.groundY=LT+20+Math.random()*180;} }
-    else { a.state='flee'; a.wounded=3.8+Math.random()*2.2; a.dir=a.x<camX+W/2?-1:1; a.speed=p.speed*2.3; a.spurt=.12; }
+    else { a.state='flee'; a.wounded=rifle().woundT[0]+Math.random()*(rifle().woundT[1]-rifle().woundT[0]); a.dir=a.x<camX+W/2?-1:1; a.speed=p.speed*2.3; a.spurt=.12; }
     if(st==='open') say((vital?'Waidmannsheil! Blattschuss auf '+p.name:'Krank getroffen! '+p.name+' flüchtet schweißend')+'  +'+pts, vital?'#a4e38c':'#e5c06a');
     else if(st==='closed') say('Michael: „Der '+p.name+' hat Schonzeit!“  '+pts,'#f0b84a',3);
     else say('Michael: „Um Himmels willen, '+p.name+' ist geschützt!“  '+pts,'#ff7a64',3);
@@ -1038,7 +1062,36 @@ function showStep(){
 function nextStep(){ clearInterval(typeTimer); if(tut.step>=STEPS.length-1){goBrief(); return;} tut.step++; showStep(); }
 
 // ---------- scenes ----------
-const SCREENS=['titleScr','helpScr','infoScr','createScr','briefScr','calScr','resultScr'];
+const SCREENS=['titleScr','helpScr','infoScr','createScr','briefScr','calScr','resultScr','trophyScr'];
+const REVN=k=>REV[k]?REV[k].name:k;
+function trophyCanvas(e){
+  const k=document.createElement('canvas'); k.width=240; k.height=190; const g=k.getContext('2d');
+  g.fillStyle='#2a2018'; g.fillRect(0,0,240,190);
+  const wg=g.createLinearGradient(0,20,0,170); wg.addColorStop(0,'#8a5c34'); wg.addColorStop(1,'#5a3a20'); g.fillStyle=wg;
+  g.beginPath(); g.moveTo(60,22); g.lineTo(180,22); g.quadraticCurveTo(206,22,204,60); g.lineTo(196,130); g.quadraticCurveTo(120,186,44,130); g.lineTo(36,60); g.quadraticCurveTo(34,22,60,22); g.fill();
+  g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=3; g.stroke(); g.strokeStyle='rgba(255,220,170,.15)'; g.lineWidth=1; for(let i=0;i<6;i++){g.beginPath(); g.moveTo(44,40+i*18); g.quadraticCurveTo(120,34+i*18,196,44+i*18); g.stroke();}
+  const p=SP[e.sp], oc=c; c=g; c.save();
+  if(p.type==='bird'){ c.translate(120,92); const sc2=120/p.span; c.scale(sc2,sc2); drawBird({sp:e.sp,state:'fly',phase:1.3}); }
+  else { const sz=Math.max(p.w*1.5,(p.leg+p.h)*1.9), sc2=150/sz; c.translate(118,150); c.scale(sc2,sc2); drawQuad({sp:e.sp,state:'stand',phase:0}); }
+  c.restore(); c=oc;
+  if(e.medal){ const col={gold:'#e2b84a',silber:'#c9ced4',bronze:'#c0814a'}[e.medal]; g.fillStyle='#8a1c1c'; g.beginPath(); g.moveTo(196,10); g.lineTo(206,44); g.lineTo(216,10); g.fill(); g.fillStyle=col; g.beginPath(); g.arc(206,44,15,0,Math.PI*2); g.fill(); g.fillStyle='rgba(0,0,0,.25)'; g.beginPath(); g.arc(206,44,10,0,Math.PI*2); g.fill(); }
+  return k;
+}
+function goTrophies(tab='tro'){
+  scene='brief'; show('trophyScr'); const lv=levelOf(prof.xp);
+  $('troHead').textContent='Stufe '+lv+' · '+prof.xp+' EP · '+prof.book.length+' Stück im Abschussbuch';
+  document.querySelectorAll('#troTabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.t===tab)));
+  const box=$('troBody'); box.innerHTML='';
+  if(tab==='tro'){ const list=prof.book.filter(e=>e.st==='open');
+    if(!list.length){box.innerHTML='<p>Noch leer. Erlegtes Wild mit Jagdzeit landet hier – mit Bewertung und Medaille für starke Trophäen.</p>'; return;}
+    const grid=document.createElement('div'); grid.className='trogrid'; box.appendChild(grid);
+    list.slice(0,60).forEach(e=>{const d=document.createElement('div'); d.className='tro'; d.appendChild(trophyCanvas(e));
+      const t=document.createElement('div'); t.className='trot'; t.innerHTML='<b>'+SP[e.sp].name+'</b><span>'+(e.cic?e.cic+' CIC'+(e.ends?' · '+e.ends+'-Ender':''):e.kg+' kg')+'</span><span>'+esc(e.shot)+' · '+REVN(e.revier)+'</span><span>'+e.date.split('-').reverse().join('.')+'</span>'; d.appendChild(t); grid.appendChild(d);}); }
+  else if(tab==='book'){ if(!prof.book.length){box.innerHTML='<p>Noch kein Eintrag.</p>'; return;}
+    box.innerHTML='<div class="scroll"><table class="book"><thead><tr><th>Datum</th><th>Wildart</th><th>Revier</th><th>Schuss</th><th>Gewicht</th><th>Punkte</th></tr></thead><tbody>'+
+      prof.book.map(e=>'<tr class="'+(e.st!=='open'?'bad':'')+'"><td>'+e.date.split('-').reverse().join('.')+'</td><td>'+SP[e.sp].name+(e.st==='closed'?' (Schonzeit)':e.st==='protected'?' (geschützt)':'')+'</td><td>'+REVN(e.revier)+'</td><td>'+esc(e.shot)+'</td><td>'+(e.kg?e.kg+' kg':'–')+'</td><td>'+(e.pts>0?'+':'')+e.pts+'</td></tr>').join('')+'</tbody></table></div>'; }
+  else { box.innerHTML=prof.best.length?'<ol class="best">'+prof.best.map(b=>'<li><b>'+b.score+'</b> Punkte · '+esc(b.name||'')+' · '+REVN(b.revier)+' · '+b.date.split('-').reverse().join('.')+'</li>').join('')+'</ol><p class="src">Die Bestenliste ist in diesem Browser gespeichert. Jeder Spieler hat seine eigene.</p>':'<p>Noch keine Jagd beendet.</p>'; }
+}
 function show(id){SCREENS.forEach(s=>$(s).hidden=s!==id); $('dialog').hidden=true; $('touch').classList.toggle('on',!id&&(scene==='hunt'||scene==='tutorial'));}
 function resetGun(res){chamber=1; mag=4; reserve=res; bolt=-1; boltDelay=0; reloadT=-1; kick=0; breath=1; gasp=0; ads=0; rightHeld=false; aimLock=false; touchAim=false; spent=false; holes=[]; shells=[]; smoke=[]; splats=[]; drops=[]; feathers=[]; msg=null;}
 function goTitle(){ kc=null; splats=[]; drops=[]; feathers=[];
@@ -1073,11 +1126,15 @@ function renderCal(ul,m){
     li.innerHTML='<span>'+SP[k].name+'</span><span class="pill '+(st==='open'?'ok':st==='closed'?'warn':'bad')+'">'+(st==='open'?'offen · '+SP[k].pts+' P':st==='closed'?'Schonzeit':'geschützt')+'</span>'; ul.appendChild(li);}
 }
 function chips(id,items,cur,set){ const box=$(id); box.innerHTML='';
-  items.forEach(([v,label])=>{const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=label; b.setAttribute('aria-pressed',String(v===cur)); b.onclick=()=>{set(v); renderBrief();}; box.appendChild(b);}); }
+  items.forEach(([v,label,locked])=>{const b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=label; b.setAttribute('aria-pressed',String(v===cur)); if(locked){b.disabled=true;} else b.onclick=()=>{set(v); renderBrief();}; box.appendChild(b);}); }
 function renderBrief(){
   chips('reviers',Object.keys(REV).map(k=>[k,REV[k].name]),revier,v=>{revier=v; rollWeather(); buildScenery();});
   chips('tods',Object.keys(TOD).map(k=>[k,TOD[k].name]),tod,v=>{tod=v; buildScenery();});
   if(revier==='alm') mode='pirsch';
+  const lv=levelOf(prof.xp);
+  chips('rifles',Object.keys(RIFLES).map(k=>[k,RIFLES[k].name+(RIFLES[k].lv>lv?' · ab Stufe '+RIFLES[k].lv:''),RIFLES[k].lv>lv]),prof.equip.rifle,v=>{prof.equip.rifle=v; saveProf();});
+  chips('scopes',Object.keys(SCOPES).map(k=>[k,SCOPES[k].name+(SCOPES[k].lv>lv?' · ab Stufe '+SCOPES[k].lv:''),SCOPES[k].lv>lv]),prof.equip.scope,v=>{prof.equip.scope=v; saveProf();});
+  $('lvLine').textContent='Stufe '+lv+' · '+prof.xp+' EP'+(LVXP[lv]?' · nächste Stufe bei '+LVXP[lv]:'')+(hasStick()?' · Zielstock dabei':'');
   chips('modes',revier==='alm'?[['pirsch','Pirsch']]:[['pirsch','Pirsch'],['hochsitz','Hochsitz']],mode,v=>{mode=v;});
   chips('months',MONTHS.map((m,i)=>[i,m]),month,v=>{month=v; rollWeather(); buildScenery();});
   const open=Object.keys(SP).filter(k=>status(k)==='open'&&(REV[revier].w[k]??1)>0).map(k=>SP[k].name);
@@ -1087,11 +1144,30 @@ function renderBrief(){
 }
 function goBrief(){ rollWeather(); scene='brief'; paused=false; target=null; animals=[]; buildScenery(); renderBrief(); show('briefScr'); portrait($('bCan'),MICHAEL); }
 function goHunt(){
-  ensureAudio(); if(scene!=='brief') rollWeather(); scene='hunt'; paused=false; buildScenery(); target=null; animals=[]; camX=(WORLD-W)/2; noise=0; touchDuck=false; resetGun(20);
+  ensureAudio(); if(scene!=='brief') rollWeather(); scene='hunt'; paused=false; buildScenery(); target=null; animals=[]; camX=(WORLD-W)/2; noise=0; touchDuck=false; resetGun(20); zoom=clamp(zoom,scope().z[0],scope().z[1]);
   score=0; timeLeft=150; log=[]; spawnT=1; for(let i=0;i<3;i++) spawn(false,true);
   show(null); say('Michael: „Langsam und leise. Erst ansprechen, dann schießen.“','#ede8da',3.5);
 }
-function endHunt(){ kc=null;
+let lastGain=null;
+function bookHunt(){
+  const date=new Date().toISOString().slice(0,10), lv0=levelOf(prof.xp), got=[];
+  for(const l of log){ if(!l.a||l.a.state!=='dead'&&l.a.state!=='fall') continue; if(l.booked) continue; l.booked=true;
+    const e={sp:l.sp,date,revier,month,tod,shot:shotName(l.organ),st:l.st,pts:l.pts,...(l.st==='open'?makeTrophy(l.sp):{})}; prof.book.unshift(e); if(l.st==='open') got.push(e); }
+  const clean=log.filter(l=>l.st==='open'&&l.vital).length, gain=Math.max(0,score)+clean*10;
+  prof.xp+=gain; prof.best.push({name:hunter?hunter.name:'',score,revier,date}); prof.best.sort((a,b)=>b.score-a.score); prof.best=prof.best.slice(0,10);
+  if(prof.book.length>300) prof.book.length=300; saveProf();
+  const lv1=levelOf(prof.xp), unl=[...Object.values(RIFLES),...Object.values(SCOPES)].filter(x=>x.lv>lv0&&x.lv<=lv1).map(x=>x.name);
+  if(lv0<2&&lv1>=2) unl.push('Zielstock (geduckt ruhiger)');
+  lastGain={gain,got,lv0,lv1,unl};
+}
+function progressHtml(){
+  const g=lastGain; if(!g) return ''; const lv=levelOf(prof.xp), lo=LVXP[lv-1], hi=LVXP[lv]??LVXP[lv-1]+600, pct=Math.min(100,Math.round((prof.xp-lo)/(hi-lo)*100));
+  const tr=g.got.map(e=>'<li>'+SP[e.sp].name+' · '+e.shot+(e.cic?' · '+e.cic+' CIC'+(e.ends?' · '+e.ends+'-Ender':'')+(e.medal?' · <b class="m-'+e.medal+'">'+e.medal[0].toUpperCase()+e.medal.slice(1)+'</b>':''):'')+' · '+e.kg+' kg</li>').join('');
+  return (tr?'<span class="lab" style="color:var(--brass)">Neu im Abschussbuch</span><ul>'+tr+'</ul>':'')+
+    '<div class="xp"><span>Stufe '+lv+'</span><div class="xpbar"><i style="width:'+pct+'%"></i></div><span>+'+g.gain+' EP</span></div>'+
+    (g.lv1>g.lv0?'<p style="color:var(--ok)"><b>Stufe '+g.lv1+' erreicht!</b>'+(g.unl.length?' Neu: '+g.unl.join(', ')+'.':'')+'</p>':'');
+}
+function endHunt(){ kc=null; bookHunt();
   scene='result'; rightHeld=false; aimLock=false; ads=0;
   const ok=log.filter(l=>l.st==='open'), cl=log.filter(l=>l.st==='closed'), pr=log.filter(l=>l.st==='protected'), wound=ok.filter(l=>!l.vital);
   const n=esc(hunter.name);
@@ -1105,8 +1181,9 @@ function endHunt(){ kc=null;
     (ok.length?'<span class="lab" style="color:var(--ok)">Waidgerecht</span><ul>'+li(ok)+'</ul>':'')+
     (cl.length?'<span class="lab" style="color:var(--warn)">In der Schonzeit</span><ul>'+li(cl)+'</ul>':'')+
     (pr.length?'<span class="lab" style="color:var(--bad)">Geschützte Arten</span><ul>'+li(pr)+'</ul>':'')+
-    '<div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bAgain">Neue Jagd</button><button class="btn" id="bTitle3">Titel</button></div>';
-  portrait($('rCan'),MICHAEL); show('resultScr');
+    progressHtml()+
+    '<div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bAgain">Neue Jagd</button><button class="btn" id="bTro2">Trophäenraum</button><button class="btn" id="bTitle3">Titel</button></div>';
+  portrait($('rCan'),MICHAEL); show('resultScr'); $('bTro2').onclick=()=>goTrophies('tro');
   $('bAgain').onclick=goBrief; $('bTitle3').onclick=goTitle;
 }
 function togglePause(){
@@ -1217,7 +1294,7 @@ function drawScope(){
     c.strokeStyle='#050505'; c.lineWidth=1; c.beginPath(); c.moveTo(cx-inner,Y0); c.lineTo(cx+inner,Y0); c.moveTo(X0,cy-R); c.lineTo(X0,cy+inner); c.stroke();
     // Leuchtpunkt
     const lg=c.createRadialGradient(cx,cy,0,cx,cy,9); lg.addColorStop(0,'rgba(255,70,50,.85)'); lg.addColorStop(1,'rgba(255,40,30,0)'); c.fillStyle=lg; c.beginPath(); c.arc(cx,cy,9,0,Math.PI*2); c.fill();
-    c.fillStyle='#ff5a44'; c.beginPath(); c.arc(cx,cy,1.8,0,Math.PI*2); c.fill();
+    c.fillStyle=scope().lit?'#ff8a70':'#ff5a44'; c.beginPath(); c.arc(cx,cy,scope().lit?2.4:1.8,0,Math.PI*2); c.fill();
     // Linsenrand: leichte Farbsäume
     c.lineWidth=3; c.strokeStyle='rgba(90,150,255,.18)'; c.beginPath(); c.arc(cx,cy,R-2,0,Math.PI*2); c.stroke(); c.strokeStyle='rgba(255,150,60,.14)'; c.beginPath(); c.arc(cx,cy,R-5,0,Math.PI*2); c.stroke(); }
   // labels
@@ -1226,7 +1303,7 @@ function drawScope(){
   if(scene==='hunt'&&idTarget){
     const d=idTarget.bird?idTarget.dist:distM(idTarget.y);
     c.fillText('≈ '+d+' m',cx-R*.72,cy+R*.62);
-    if(idT>(weather==='nebel'?1.1:tod==='abend'?.7:.4)){const st=status(idTarget.sp), col=st==='open'?'#a4e38c':st==='closed'?'#f0b84a':'#ff7a64';
+    if(idT>(weather==='nebel'?1.1:tod==='abend'?(scope().lit?.45:.7):.4)){const st=status(idTarget.sp), col=st==='open'?'#a4e38c':st==='closed'?'#f0b84a':'#ff7a64';
       const txt=SP[idTarget.sp].name+(st==='open'?' · frei':st==='closed'?' · Schonzeit':' · geschützt')+(idTarget.state==='alert'?' · sichert!':'');
       c.font='700 22px "Barlow Condensed", system-ui, sans-serif'; const tw=c.measureText(txt).width;
       c.fillStyle='rgba(0,0,0,.6)'; c.fillRect(cx-tw/2-12,cy-R*.62-22,tw+24,32); c.fillStyle=col; c.fillText(txt,cx,cy-R*.62);}
@@ -1327,7 +1404,7 @@ window.addEventListener('mouseup',e=>{
   rightHeld=false;
 });
 $('stage').addEventListener('contextmenu',e=>e.preventDefault());
-cv.addEventListener('wheel',e=>{ if(ads>.5){e.preventDefault(); zoom=clamp(zoom-e.deltaY*.004,2.5,8);} },{passive:false});
+cv.addEventListener('wheel',e=>{ if(ads>.5){e.preventDefault(); zoom=clamp(zoom-e.deltaY*.004,scope().z[0],scope().z[1]);} },{passive:false});
 window.addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); const active=scene==='hunt'||scene==='tutorial';
   if(e.target&&e.target.tagName==='INPUT') return;
@@ -1359,7 +1436,9 @@ $('tDuck').onclick=()=>{touchDuck=!touchDuck; $('tDuck').setAttribute('aria-pres
 // menu buttons
 $('bNew').onclick=()=>{ensureAudio(); draft=hunter?{...hunter}:draft; goCreate();};
 $('bCont').onclick=()=>{ensureAudio(); goBrief();};
-$('bHelp').onclick=()=>show('helpScr'); $('bHelpBack').onclick=()=>show('titleScr');
+$('bHelp').onclick=()=>show('helpScr');
+$('bTro').onclick=()=>goTrophies('tro'); $('bTroBack').onclick=()=>{ if(hunter) goBrief(); else goTitle(); };
+document.querySelectorAll('#troTabs button').forEach(b=>b.onclick=()=>goTrophies(b.dataset.t)); $('bHelpBack').onclick=()=>show('titleScr');
 $('bSound').onclick=()=>{ensureAudio(); setMute(!muted);};
 $('hName').addEventListener('input',()=>{draft.name=$('hName').value;});
 $('bCard').onclick=issueCard;
