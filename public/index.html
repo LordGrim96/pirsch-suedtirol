@@ -40,6 +40,7 @@
         <kbd>Mausrad</kbd><span>Vergrößerung 2,5× bis 8×</span>
         <kbd>R</kbd><span>Magazin nachladen</span>
         <kbd>A</kbd> <span>/ <kbd>D</kbd> oder Maus an den Rand: Blick schwenken</span>
+        <kbd>C</kbd><span>halten = ducken (leiser, ruhiger)</span>
         <kbd>J</kbd><span>Jagdkalender (pausiert)</span>
         <kbd>M</kbd><span>Ton an/aus</span>
         <kbd>K</kbd><span>Kugel-Kamera an/aus (Klick überspringt sie)</span>
@@ -87,6 +88,7 @@
         <li><b>Ansprechen.</b> Kurz aufs Tier halten: Das Zielfernrohr zeigt Art und ob es <span class="ok">frei</span>, in <span class="warn">Schonzeit</span> oder <span class="bad">geschützt</span> ist. Nur freies Wild schießen.</li>
         <li><b>Luft anhalten.</b> <kbd>Leertaste</kbd> halten, das Fadenkreuz wird ruhig. Nicht zu lange, sonst wackelt es stärker.</li>
         <li><b>Schuss.</b> <kbd>Linke Maustaste</kbd> oder <kbd>F</kbd>. Ziel aufs Blatt: die Brust direkt hinter dem Vorderlauf.</li>
+        <li><b>Leise pirschen.</b> <kbd>C</kbd> halten = ducken: leiser und ruhiger. Gegen den Wind gehen, sonst wittert dich das Wild. Ein sicherndes Tier (Kopf hoch) gleich ansprechen.</li>
         <li><b>Nachladen.</b> <kbd>R</kbd>. <kbd>J</kbd> zeigt den Jagdkalender, <kbd>K</kbd> schaltet die Kugel-Kamera aus.</li>
       </ol>
       <p class="touchOnly">Am Handy: quer halten, Finger ziehen = Fadenkreuz, Knöpfe unten rechts.</p>
@@ -104,6 +106,8 @@
         <div class="months" id="reviers"></div>
         <span class="lab">Tageszeit</span>
         <div class="months" id="tods"></div>
+        <span class="lab">Jagdart</span>
+        <div class="months" id="modes"></div>
         <span class="lab">Monat</span>
         <div class="months" id="months"></div>
         <div style="display:flex;gap:.5em;flex-wrap:wrap"><button class="btn primary" id="bHunt">Auf die Pirsch</button><button class="btn" id="bRange2">So schießt du</button><button class="btn" id="bTitle2">Titel</button></div>
@@ -138,6 +142,7 @@
     <button class="btn" id="tBreath">Atem</button>
     <button class="btn primary" id="tShoot">Schuss</button>
     <button class="btn" id="tReload">Laden</button>
+    <button class="btn" id="tDuck">Ducken</button>
   </div>
   <div id="rotate"><div><div class="rotIcon"></div><b>Handy quer halten</b><span>Das Spiel läuft im Querformat.</span></div></div>
 </div>

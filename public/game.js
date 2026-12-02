@@ -40,6 +40,7 @@ const REV={
 const TOD={morgen:{name:'Morgen',spawn:.75},mittag:{name:'Mittag',spawn:1.7},abend:{name:'Abend',spawn:.7}};
 const WXN={klar:'Klar',nebel:'Nebel',regen:'Regen',schnee:'Schnee'};
 let revier='wald', tod='morgen', weather='klar', wind={dir:1,str:.4};
+let mode='pirsch', crouch=false, noise=0, touchDuck=false; const HS_X=(2600-1280)/2; // Hochsitz: Blickmitte, Schwenken nur ±380 px
 function rollWeather(){
   const s=season(), pool=s==='winter'?['klar','klar','nebel','schnee','schnee']:revier==='alm'?['klar','klar','nebel','regen',...(month>=5?['schnee']:[])]:['klar','klar','klar','nebel','regen'];
   weather=pool[Math.floor(Math.random()*pool.length)];
@@ -505,6 +506,11 @@ function rifleXform(){
   return {x,y,rot,s};
 }
 function toScreen(lx,ly){const f=rifleXform(); const cs=Math.cos(f.rot), sn=Math.sin(f.rot); return {x:f.x+(lx*cs-ly*sn)*f.s, y:f.y+(lx*sn+ly*cs)*f.s};}
+function drawRail(){
+  const y=H-150; const wg=c.createLinearGradient(0,y,0,y+46); wg.addColorStop(0,'#7a5634'); wg.addColorStop(1,'#4a3020'); c.fillStyle=wg; c.fillRect(0,y,W,46);
+  c.fillStyle='rgba(255,220,170,.12)'; c.fillRect(0,y,W,4); c.strokeStyle='rgba(30,18,10,.35)'; c.lineWidth=1.5; for(let i=0;i<6;i++){c.beginPath(); c.moveTo(0,y+10+i*6); c.bezierCurveTo(W*.3,y+8+i*6,W*.6,y+13+i*6,W,y+10+i*6); c.stroke();}
+  c.fillStyle='#3e2818'; c.fillRect(40,y-10,34,H-y+10); c.fillRect(W-74,y-10,34,H-y+10); c.fillStyle='#5a3c26'; c.fillRect(0,y+46,W,H-y-46);
+}
 function drawRifle(){
   const f=rifleXform(), lk=look(hunter||draft), jacket=lk.jacket, skin=lk.skin;
   c.save(); c.translate(f.x,f.y); c.rotate(f.rot); c.scale(f.s,f.s); c.lineCap='round'; c.lineJoin='round';
@@ -581,7 +587,7 @@ function drawRifle(){
 
 // ---------- sway & breath ----------
 function swayOff(){
-  const A=swayA*1.5, hb=Math.pow(Math.max(0,Math.sin(t*7.2)),10)*1.4*Math.max(.3,swayA);
+  const A=swayA*1.5*(mode==='hochsitz'?.42:crouch?.72:1)*(window.__rest||1), hb=Math.pow(Math.max(0,Math.sin(t*7.2)),10)*1.4*Math.max(.3,swayA);
   return {x:A*(Math.sin(t*.8)*3+Math.sin(t*1.9+1.3)*1.5+Math.sin(t*3.3)*.5),
           y:A*(Math.cos(t*.7)*2.2+Math.sin(t*2.3+.4)*1.2)+hb-kick*24};
 }
@@ -1071,15 +1077,17 @@ function chips(id,items,cur,set){ const box=$(id); box.innerHTML='';
 function renderBrief(){
   chips('reviers',Object.keys(REV).map(k=>[k,REV[k].name]),revier,v=>{revier=v; rollWeather(); buildScenery();});
   chips('tods',Object.keys(TOD).map(k=>[k,TOD[k].name]),tod,v=>{tod=v; buildScenery();});
+  if(revier==='alm') mode='pirsch';
+  chips('modes',revier==='alm'?[['pirsch','Pirsch']]:[['pirsch','Pirsch'],['hochsitz','Hochsitz']],mode,v=>{mode=v;});
   chips('months',MONTHS.map((m,i)=>[i,m]),month,v=>{month=v; rollWeather(); buildScenery();});
   const open=Object.keys(SP).filter(k=>status(k)==='open'&&(REV[revier].w[k]??1)>0).map(k=>SP[k].name);
   const wtxt={klar:'klare Sicht',nebel:'Nebel – Ansprechen dauert länger',regen:'Regen – das Wild hört dich schlechter',schnee:'Schneefall – Fährten im Schnee'}[weather];
-  $('briefSay').innerHTML='<b>Michael:</b> '+esc(REV[revier].desc)+' Im '+MONTHS[month]+' ist hier frei: '+(open.length?open.join(', '):'heuer nichts')+'. Wetter: '+wtxt+', Wind '+Math.round(wind.str*6)+' m/s von '+(wind.dir>0?'links':'rechts')+'.'+(tod==='mittag'?' Zu Mittag ist wenig los, das Wild liegt im Einstand.':tod==='abend'?' Am Abend zieht das Wild aus, aber das Licht wird knapp.':' Am Morgen ist das Wild noch unterwegs.');
+  $('briefSay').innerHTML='<b>Michael:</b> '+esc(REV[revier].desc)+' Im '+MONTHS[month]+' ist hier frei: '+(open.length?open.join(', '):'heuer nichts')+'. Wetter: '+wtxt+', Wind '+Math.round(wind.str*6)+' m/s von '+(wind.dir>0?'links':'rechts')+'.'+(mode==='hochsitz'?' Vom Hochsitz bist du ruhig aufgelegt und das Wild merkt dich kaum, aber du siehst nur einen Ausschnitt.':' Beim Pirschen gegen den Wind gehen und ducken (C), sonst hört oder wittert dich das Wild.')+(tod==='mittag'?' Zu Mittag ist wenig los, das Wild liegt im Einstand.':tod==='abend'?' Am Abend zieht das Wild aus, aber das Licht wird knapp.':' Am Morgen ist das Wild noch unterwegs.');
   $('calHead').textContent='Jagdkalender · '+MONTHS[month]; renderCal($('cal'),month);
 }
 function goBrief(){ rollWeather(); scene='brief'; paused=false; target=null; animals=[]; buildScenery(); renderBrief(); show('briefScr'); portrait($('bCan'),MICHAEL); }
 function goHunt(){
-  ensureAudio(); if(scene!=='brief') rollWeather(); scene='hunt'; paused=false; buildScenery(); target=null; animals=[]; camX=(WORLD-W)/2; resetGun(20);
+  ensureAudio(); if(scene!=='brief') rollWeather(); scene='hunt'; paused=false; buildScenery(); target=null; animals=[]; camX=(WORLD-W)/2; noise=0; touchDuck=false; resetGun(20);
   score=0; timeLeft=150; log=[]; spawnT=1; for(let i=0;i<3;i++) spawn(false,true);
   show(null); say('Michael: „Langsam und leise. Erst ansprechen, dann schießen.“','#ede8da',3.5);
 }
@@ -1118,7 +1126,12 @@ function update(dt){
   if(active){
     let pan=0; if(keys.a||keys.arrowleft) pan-=1; if(keys.d||keys.arrowright) pan+=1;
     if((inside&&!touchAim)||touchDrag){const e=80; if(aim.x<e) pan-=(e-aim.x)/e; if(aim.x>W-e) pan+=(aim.x-(W-e))/e;}
-    camX=clamp(camX+pan*650*dt*(ads>.6?.3:1),0,WORLD-W);
+    crouch=mode==='pirsch'&&(keys.c||keys.shift||touchDuck);
+    const lo=mode==='hochsitz'?HS_X-380:0, hi=mode==='hochsitz'?HS_X+380:WORLD-W;
+    camX=clamp(camX+pan*650*dt*(ads>.6?.3:1)*(crouch?.45:1)*(mode==='hochsitz'?.6:1),lo,hi);
+    // Geräusch: Bewegung beim Pirschen, ducken = leiser, Hochsitz = fast lautlos
+    const nT=Math.min(1,Math.abs(pan))*(mode==='hochsitz'?.12:crouch?.28:1)+(bolt>=0||reloadT>=0?.18:0);
+    noise+=(nT-noise)*Math.min(1,dt*(nT>noise?6:2));
   }
   // gun state
   if(kick>0) kick=Math.max(0,kick-dt*3.2); if(flash>0) flash=Math.max(0,flash-dt*7);
@@ -1142,6 +1155,15 @@ function update(dt){
     if(a.state==='walk'||a.state==='flee'||a.state==='fly'){ a.x+=a.dir*a.speed*(a.bird?1:a.s)*dt; a.phase+=dt*(a.state==='flee'?14:a.bird?3:6); }
     if(a.bird&&a.state==='flee') a.y+=a.vy*dt;
     if(a.hitT!==undefined) a.hitT+=dt;
+    if(scene==='hunt'&&!a.wounded&&(a.state==='walk'||a.state==='graze'||a.state==='alert'||a.state==='fly')){
+      const hx=camX+W/2, d=Math.abs(a.x-hx), prox=clamp(1-d/950,0,1), down=Math.sign(a.x-hx)===wind.dir;
+      const heard=noise*prox*(.5+(a.s||1)*.6)*(mode==='hochsitz'?.35:1)*(weather==='regen'?.5:1);
+      const scent=down&&d<1150&&!a.bird?wind.str*Math.sqrt(prox+.05)*.55*(mode==='hochsitz'?.15:1):0;
+      a.aware=clamp((a.aware||0)+(heard*1.0+scent*.6-.18)*dt,0,1.4);
+      if(!a.bird){ if(a.aware>.5&&a.state!=='alert'){a.prevState=a.state; a.state='alert';} else if(a.aware<.28&&a.state==='alert'){a.state='graze'; a.next=1+Math.random()*2;} }
+      if(a.aware>1){ a.state='flee'; a.dir=a.x<hx?-1:1; a.speed=SP[a.sp].speed*(a.bird?1.8:3.2); if(a.bird) a.vy=-70;
+        if(a.x>camX-100&&a.x<camX+W+100) say(scent>heard*.6?'Wind! '+SP[a.sp].name+' hat dich gewittert.':'Zu laut – '+SP[a.sp].name+' flüchtet.','#e5aa45',2.4); }
+    }
     if(a.wounded>0&&a.wound){ a.spurt-=dt; const wx2=a.x+a.dir*a.wound.x*a.s, wy2=a.y+a.wound.y*a.s;
       if(a.spurt<=0){ a.spurt=.38+Math.random()*.12; // pulsierender Blutstrahl im Herzschlag
         for(let i=0;i<12;i++) drops.push({x:wx2,y:wy2,vx:-a.dir*(70+Math.random()*190)+a.dir*a.speed*a.s*.35,vy:-(60+Math.random()*210),gy:a.y-2+Math.random()*8,s:a.s*(.7+Math.random()*1.1)}); }
@@ -1205,7 +1227,7 @@ function drawScope(){
     const d=idTarget.bird?idTarget.dist:distM(idTarget.y);
     c.fillText('≈ '+d+' m',cx-R*.72,cy+R*.62);
     if(idT>(weather==='nebel'?1.1:tod==='abend'?.7:.4)){const st=status(idTarget.sp), col=st==='open'?'#a4e38c':st==='closed'?'#f0b84a':'#ff7a64';
-      const txt=SP[idTarget.sp].name+(st==='open'?' · frei':st==='closed'?' · Schonzeit':' · geschützt');
+      const txt=SP[idTarget.sp].name+(st==='open'?' · frei':st==='closed'?' · Schonzeit':' · geschützt')+(idTarget.state==='alert'?' · sichert!':'');
       c.font='700 22px "Barlow Condensed", system-ui, sans-serif'; const tw=c.measureText(txt).width;
       c.fillStyle='rgba(0,0,0,.6)'; c.fillRect(cx-tw/2-12,cy-R*.62-22,tw+24,32); c.fillStyle=col; c.fillText(txt,cx,cy-R*.62);}
     else {c.fillStyle='rgba(235,230,215,.6)'; c.fillText('ansprechen …',cx,cy-R*.62);}
@@ -1231,6 +1253,9 @@ function drawHUD(){
     c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText('J = Jagdkalender',W-24,154); }
   // breath bar & ammo (bottom), hidden behind dialog in tutorial -> move up
   const by=H-74;
+  if(scene==='hunt'){ plate(18,by-50,240,42); c.textAlign='left'; c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='#a8b0a0';
+    c.fillText(mode==='hochsitz'?'HOCHSITZ · aufgelegt':crouch?'GEDUCKT · leise':'STEHEND · C = ducken',32,by-32);
+    c.fillStyle='rgba(255,255,255,.12)'; c.fillRect(32,by-24,210,7); c.fillStyle=noise>.6?'#e3604c':noise>.3?'#e5aa45':'#88c672'; c.fillRect(32,by-24,210*Math.min(1,noise),7); }
   c.textAlign='left'; plate(18,by,240,56);
   c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle=gasp>0?'#e3604c':'#a8b0a0'; c.fillText(gasp>0?'ATEM · KEUCHT':breathKey&&ads>.6?'ATEM · ANGEHALTEN':'ATEM',32,by+22);
   c.fillStyle='rgba(255,255,255,.12)'; c.fillRect(32,by+32,210,10);
@@ -1253,7 +1278,7 @@ function draw(){
   if(active&&ads>=.5){ drawScope(); }
   else {
     drawWorld(true);
-    if(active){ drawRifle();
+    if(active){ if(mode==='hochsitz'&&scene==='hunt') drawRail(); drawRifle();
       if(inside||touchAim){ const x=Math.round(aim.x)+.5, y=Math.round(aim.y)+.5, g=9+kick*10, L=9;
         const ticks=()=>{c.beginPath(); c.moveTo(x-g-L,y); c.lineTo(x-g,y); c.moveTo(x+g,y); c.lineTo(x+g+L,y); c.moveTo(x,y-g-L); c.lineTo(x,y-g); c.moveTo(x,y+g); c.lineTo(x,y+g+L); c.stroke();};
         c.lineCap='round'; c.strokeStyle='rgba(0,0,0,.55)'; c.lineWidth=4; ticks(); c.strokeStyle='rgba(255,255,255,.95)'; c.lineWidth=2; ticks();
@@ -1330,6 +1355,7 @@ $('tAim').onclick=()=>{touchAim=!touchAim; rightHeld=touchAim; $('tAim').setAttr
 $('tBreath').addEventListener('pointerdown',e=>{e.preventDefault(); breathKey=true;});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('tBreath').addEventListener(ev,()=>{breathKey=false;}));
 $('tShoot').onclick=fire; $('tReload').onclick=startReload;
+$('tDuck').onclick=()=>{touchDuck=!touchDuck; $('tDuck').setAttribute('aria-pressed',String(touchDuck));};
 // menu buttons
 $('bNew').onclick=()=>{ensureAudio(); draft=hunter?{...hunter}:draft; goCreate();};
 $('bCont').onclick=()=>{ensureAudio(); goBrief();};
