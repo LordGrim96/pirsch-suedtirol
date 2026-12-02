@@ -248,11 +248,12 @@ function animalAt(x,y){
   const live=animals.filter(a=>a.state!=='dead'&&a.state!=='fall').sort((a,b)=>b.y-a.y);
   return live.find(a=>{const b=hitBox(a), m=a.bird?0:12*a.s; if(!(x>=b.x0-m&&x<=b.x1+m&&y>=b.y0-m*3&&y<=b.y1+m*3)) return false; return a.bird||pixelHit(a,x,y);});
 }
-const ANAT={}; const anat=sp=>ANAT[sp]||(ANAT[sp]=kcAnatomy(SP[sp]));
+const ANAT={}; const poseOf=a=>a.state==='graze'?'graze':'stand';
+const anat=(sp,pose='stand')=>ANAT[sp+pose]||(ANAT[sp+pose]=kcAnatomy(SP[sp],pose));
 const LETHAL=new Set(['heart','lungs','brain','neck']);
 function hitInfo(a,wx,wy){
   if(a.bird) return {organ:'bird',vital:true};
-  const p=SP[a.sp], A=anat(a.sp), off=p.type==='hare'?{x:p.w*.15,y:-p.h*.1}:{x:0,y:0};
+  const p=SP[a.sp], A=anat(a.sp,poseOf(a)), off=p.type==='hare'?{x:p.w*.15,y:-p.h*.1}:{x:0,y:0};
   const lx=(wx-a.x)/(a.dir*a.s)+off.x, ly=(wy-a.y)/a.s+off.y, organ=kcClassify(A,lx,ly);
   return {organ,vital:LETHAL.has(organ),lx,ly,off,A};
 }
@@ -572,10 +573,12 @@ function applyHit(a,wx,wy){
 let kc=null, killcamOn=true;
 try{ if(localStorage.getItem('pirsch_killcam')==='0') killcamOn=false; }catch(e){}
 const KC_FLY=1.25, KC_XRAY=2.7, KC_FADE=.35, KC_END=KC_FLY+KC_XRAY+KC_FADE, KC_HIT=1.05;
-function kcAnatomy(p0){
+function kcAnatomy(p0,pose='stand'){
   const p=p0.type==='hare'?{...p0,w:p0.w*.9,leg:p0.h*.05}:p0;
   const {w,h,leg}=p, by=-leg-h/2, X=f=>f*w, Y=f=>by+f*h, rum=p.type==='deer';
-  const hx=w*.5, hy=p.type==='hare'?by-h*.35:p.type==='deer'?by-h*.95:p.type==='fox'?by-h*.55:p.type==='boar'?by+h*.05:by-h*.1;
+  const gr=pose==='graze'&&p.type!=='hare'; // Kopf unten beim Äsen – genau wie drawQuad
+  const hx=gr&&p.type==='deer'?w*.62:w*.5;
+  const hy=p.type==='hare'?by-h*.35:p.type==='deer'?(gr?by+h*.75:by-h*.95):p.type==='fox'?(gr?by+h*.5:by-h*.55):p.type==='boar'?(gr?by+h*.35:by+h*.05):(gr?by+h*.35:by-h*.1);
   const snout={deer:.62,fox:1.0,boar:.85,bear:.6,hare:.38}[p.type]||.6;
   const hhs=h*(p.type==='hare'?.6:1);
   const pth=pts=>{const pa=new Path2D(); pa.moveTo(X(pts[0][0]),Y(pts[0][1])); for(let i=1;i<pts.length;i++){const q=pts[i]; pa.quadraticCurveTo(X(q[0]),Y(q[1]),X(q[2]),Y(q[3]));} pa.closePath(); return pa;};
@@ -613,12 +616,12 @@ function kcAnatomy(p0){
   const hind={hip:[X(-.36),Y(-.06)],st:[X(-.29),Y(.36)],ho:[X(-.365),-leg*.45],fe:[X(-.355),-leg*.08],to:[X(-.33),0]};
   const ribs=[]; for(let i=0;i<13;i++){const xi=X(.34-i*.031), ys=spineY(xi)+h*.05, xe=xi-w*.05;
     const ye=i<8?Y(.40+(-.08)*( (xe/w-.10)/.32 )*-1*0+.04 - Math.max(0,(xe/w-.10))*.25):Y(.30-(i-8)*.055); ribs.push({xs:xi,ys,xe,ye,cx:xi+w*.035,cy:(ys+ye)/2,trueRib:i<8});}
-  O.brain=new Path2D(); O.brain.ellipse(hx-hhs*.06,hy-hhs*.09,hhs*.12,hhs*.085,.1,0,Math.PI*2);
+  O.brain=new Path2D(); O.brain.ellipse(hx-hhs*.03,hy-hhs*.05,hhs*.17,hhs*.12,.1,0,Math.PI*2);
   O.skull=new Path2D(); O.skull.ellipse(hx+hhs*(snout*.4-.05),hy+hhs*.02,hhs*(.24+snout*.5),hhs*.24,.2,0,Math.PI*2);
   const L2=(k,n,x,y)=>[k,n,x,y];
   const labels=[L2('lungs','Lunge',X(.22),Y(-.18)),L2('heart','Herz',X(.29),Y(.24)),L2('liver','Leber',X(.02),Y(.12)),L2('stomach',rum?'Pansen':'Magen',X(rum?-.24:-.14),Y(rum?-.08:-.1)),
     L2('guts','Dünndarm',X(rum?-.40:-.32),Y(rum?.24:.28)),L2('colon','Dickdarm',X(-.36),Y(-.22)),L2('kidney','Niere',X(-.2),Y(-.27)),L2('spleen','Milz',X(rum?-.07:-.21),Y(rum?-.22:-.04)),
-    L2('pancreas','Bauchspeicheldrüse',X(-.09),Y(.05)),L2('bladder','Blase',X(-.41),Y(.2)),L2('brain','Gehirn',hx-hhs*.06,hy-hhs*.09),L2('neck','Luftröhre',(hx+X(.33))/2,(hy+hhs*.22+Y(-.14))/2)];
+    L2('pancreas','Bauchspeicheldrüse',X(-.09),Y(.05)),L2('bladder','Blase',X(-.41),Y(.2)),L2('brain','Gehirn',hx-hhs*.03,hy-hhs*.05),L2('neck','Luftröhre',(hx+X(.33))/2,(hy+hhs*.22+Y(-.14))/2)];
   if(!rum) labels.push(L2('gall','Gallenblase',X(.07),Y(.27)));
   if(rum) labels.push(L2('reticulum','Netzmagen',X(-.03),Y(.25)),L2('omasum','Blättermagen',X(.0),Y(.02)),L2('abomasum','Labmagen',X(-.13),Y(.37)));
   return {w,h,leg,by,X,Y,rum,O,coil,bron,papillae,spineY,front,hind,ribs,head:[hx,hy],snout,hs:p.type==='hare'?.6:1,
@@ -758,7 +761,11 @@ function kcSkeleton(k,lw){
   const hole=(x,y,rx,ry)=>{b.save(); b.globalCompositeOperation='destination-out'; b.beginPath(); b.ellipse(x,y,rx,ry,0,0,Math.PI*2); b.fill(); b.restore();};
   const foot=(p,dirx)=>{ if(p&&A.rum||k.p.type==='boar'){ b.fillStyle=BONE; b.beginPath(); b.moveTo(p[0]-h*.05,p[1]); b.lineTo(p[0]+h*.09*dirx,p[1]); b.lineTo(p[0]+h*.01,p[1]-h*.1); b.closePath(); b.fill(); }
     else { b.fillStyle=BONE; for(let i=0;i<3;i++){b.beginPath(); b.arc(p[0]+h*(.02+i*.045),p[1]-h*.02,h*.022,0,Math.PI*2); b.fill();} } };
-  const legs=(dx,alpha)=>{ b.globalAlpha=alpha; const s=v=>[v[0]+dx,v[1]];
+  const mv=k.a.state==='walk'||k.a.state==='flee', ph=k.a.phase||0;
+  const swing=i=>mv?Math.sin(ph+(i%2?Math.PI:0)+(i>1?Math.PI/2:0))*leg*.38:0;
+  const legs=(dx,alpha,swF,swH)=>{ b.globalAlpha=alpha; const s=v=>[v[0]+dx,v[1]];
+    const front={...A.front,ca:[A.front.ca[0]+swF*.5,A.front.ca[1]],fe:[A.front.fe[0]+swF,A.front.fe[1]],to:[A.front.to[0]+swF,A.front.to[1]]};
+    const hind={...A.hind,ho:[A.hind.ho[0]+swH*.5,A.hind.ho[1]],fe:[A.hind.fe[0]+swH,A.hind.fe[1]],to:[A.hind.to[0]+swH,A.hind.to[1]]};
     // Vorderlauf
     const F=front; b.fillStyle=BONE; b.beginPath(); b.moveTo(...s(F.top1)); b.lineTo(...s(F.top2)); b.quadraticCurveTo(F.top2[0]+dx+h*.04,F.sh[1]-h*.35,F.sh[0]+dx+h*.02,F.sh[1]-h*.03); b.lineTo(F.sh[0]+dx-h*.06,F.sh[1]-h*.06); b.closePath(); b.fill();
     b.strokeStyle=MAR; b.lineWidth=h*.012; b.beginPath(); b.moveTo(F.top1[0]+dx+w*.04,F.top1[1]+h*.05); b.lineTo(F.sh[0]+dx-h*.02,F.sh[1]-h*.1); b.stroke();
@@ -769,7 +776,7 @@ function kcSkeleton(k,lw){
     long(s(Hh.st),s(Hh.ho),h*.034); long(s(Hh.ho),[Hh.ho[0]+dx-h*.08,Hh.ho[1]-h*.1],h*.025,1.2);
     long(s(Hh.ho),s(Hh.fe),h*.025,1.3); long(s(Hh.fe),[Hh.to[0]+dx,Hh.to[1]-h*.06],h*.02,1.2); foot([Hh.to[0]+dx,Hh.to[1]],1);
     b.globalAlpha=1; };
-  legs(-w*.09,.42);
+  legs(-w*.09,.42,swing(2),swing(1));
   // Becken
   b.fillStyle=BONE; b.beginPath(); b.moveTo(X(-.24),Y(-.44)); b.quadraticCurveTo(X(-.30),Y(-.30),X(-.35),Y(-.10)); b.quadraticCurveTo(X(-.40),Y(.02),X(-.48),Y(-.08)); b.quadraticCurveTo(X(-.47),Y(-.20),X(-.42),Y(-.28)); b.quadraticCurveTo(X(-.33),Y(-.40),X(-.24),Y(-.44)); b.fill();
   hole(X(-.42),Y(-.12),w*.018,h*.05); b.fillStyle='rgba(120,160,190,.6)'; b.beginPath(); b.arc(X(-.36),Y(-.06),h*.05,0,Math.PI*2); b.fill();
@@ -794,7 +801,7 @@ function kcSkeleton(k,lw){
     hole(hx+h*.06,hy-h*.07,h*.075,h*.065); hole(hx+h*s*.72,hy+h*.04,h*.07,h*.035); hole(hx-h*.06,hy+h*.04,h*.04,h*.03);
     b.beginPath(); b.moveTo(hx-h*.14,hy+h*.12); b.quadraticCurveTo(hx-h*.14,hy+h*.28,hx,hy+h*.27); b.lineTo(hx+h*s*.86,hy+h*.2); b.lineTo(hx+h*s*.86,hy+h*.16); b.lineTo(hx,hy+h*.18); b.closePath(); b.fill();
     b.strokeStyle='rgba(40,70,90,.7)'; b.lineWidth=h*.012; for(let i=0;i<7;i++){const x=hx+h*(.12+i*(s*.1)); b.beginPath(); b.moveTo(x,hy+h*.13); b.lineTo(x,hy+h*.18); b.stroke();}}
-  legs(0,1);
+  legs(0,1,swing(3),swing(0));
   // Knochenschicht mit Glühen auf die Szene
   c.save(); c.setTransform(1,0,0,1,0,0);
   c.globalAlpha=.4; c.filter='blur(5px)'; c.drawImage(kcBones,0,0); c.filter='none';
@@ -812,7 +819,7 @@ function kcLabels(k,xt){
 }
 function startKillcam(a,wx,wy){
   if(a.bird){ const p=SP[a.sp]; kc={a,wx,wy,p,bird:true,ip:{x:wx-camX,y:wy},zMax:clamp(H*.35/(p.span*a.s),3,12),t:0,label:'',sub:''}; sfx.whoosh(); return; }
-  const p=SP[a.sp], A=anat(a.sp), off=p.type==='hare'?{x:p.w*.15,y:-p.h*.1}:{x:0,y:0}, lx=(wx-a.x)/(a.dir*a.s)+off.x, ly=(wy-a.y)/a.s+off.y, vital=isVital(a,wx,wy);
+  const p=SP[a.sp], A=anat(a.sp,poseOf(a)), off=p.type==='hare'?{x:p.w*.15,y:-p.h*.1}:{x:0,y:0}, lx=(wx-a.x)/(a.dir*a.s)+off.x, ly=(wy-a.y)/a.s+off.y, vital=isVital(a,wx,wy);
   const organ=kcClassify(A,lx,ly,vital), bone=kcBoneFor(A,organ,lx,ly); let [label,sub]=KC_TXT[organ];
   if(organ==='stomach'&&!A.rum) sub='Magen durchschlagen – lange Nachsuche';
   const imp={x:lx,y:ly}, dx=1, dy=.32, dl=Math.hypot(dx,dy);
@@ -873,7 +880,7 @@ function drawKillcam(){
   // Silhouette (Fell) als blasser Umriss
   if(!kcSil){kcSil=document.createElement('canvas'); kcSil.width=W; kcSil.height=H;}
   const sc2=kcSil.getContext('2d'); sc2.setTransform(1,0,0,1,0,0); sc2.clearRect(0,0,W,H); sc2.setTransform(c.getTransform());
-  const oc=c; c=sc2; const snap={...k.a,state:'stand',phase:0,dir:1}; c.translate(k.off.x,k.off.y); drawQuad(snap); c=oc;
+  const oc=c; c=sc2; const snap={...k.a,dir:1}; c.translate(k.off.x,k.off.y); drawQuad(snap); c=oc;
   sc2.setTransform(1,0,0,1,0,0); sc2.globalCompositeOperation='source-in'; sc2.fillStyle='rgba(120,200,240,1)'; sc2.fillRect(0,0,W,H); sc2.globalCompositeOperation='source-over';
   c.save(); c.setTransform(1,0,0,1,0,0); c.globalAlpha=.2; c.drawImage(kcSil,0,0); c.restore();
   kcOrgans(k,xt,lw);
@@ -882,8 +889,8 @@ function drawKillcam(){
    c.strokeStyle='rgba(250,235,160,.75)'; c.lineWidth=lw(2.5); c.beginPath(); for(let i=0;i<=30;i++){const x=X(-.46+i*.028); i?c.lineTo(x,spineY(x)-h*.005):c.moveTo(x,spineY(x)-h*.005);} c.lineTo(hx-hh*.16,hy-hh*.02); c.stroke();
    c.strokeStyle='rgba(230,60,60,.7)'; c.lineWidth=lw(2.2); c.beginPath(); c.moveTo(X(.30),Y(-.2)); c.quadraticCurveTo(X(.45),Y(-.4),hx-hh*.08,hy+hh*.14); c.stroke();
    c.strokeStyle='rgba(90,120,220,.7)'; c.beginPath(); c.moveTo(X(.27),Y(-.16)); c.quadraticCurveTo(X(.44),Y(-.32),hx-hh*.02,hy+hh*.18); c.stroke();
-   const g=c.createRadialGradient(hx-hh*.06,hy-hh*.1,0,hx-hh*.06,hy-hh*.09,hh*.13); g.addColorStop(0,on?'#ff8a80':'#f7c6cc'); g.addColorStop(1,on?'#a01822':'#b07080'); c.fillStyle=g; c.fill(O.brain);
-   c.save(); c.clip(O.brain); c.strokeStyle='rgba(120,50,70,.55)'; c.lineWidth=lw(1); for(let i=0;i<6;i++){c.beginPath(); c.arc(hx-hh*.12+i*hh*.03,hy-hh*.06+(i%2)*hh*.03,hh*.035,0,Math.PI*1.4); c.stroke();} c.restore();
+   const g=c.createRadialGradient(hx-hh*.03,hy-hh*.06,0,hx-hh*.03,hy-hh*.05,hh*.18); g.addColorStop(0,on?'#ff8a80':'#f7c6cc'); g.addColorStop(1,on?'#a01822':'#b07080'); c.fillStyle=g; c.fill(O.brain);
+   c.save(); c.clip(O.brain); c.strokeStyle='rgba(120,50,70,.55)'; c.lineWidth=lw(1); for(let i=0;i<6;i++){c.beginPath(); c.arc(hx-hh*.13+i*hh*.04,hy-hh*.04+(i%2)*hh*.04,hh*.045,0,Math.PI*1.4); c.stroke();} c.restore();
    c.strokeStyle=on?'rgba(255,90,80,.9)':'rgba(255,220,230,.5)'; c.lineWidth=lw(1.3); c.stroke(O.brain);}
   const {w,h}=A, hitNow=xt>KC_HIT, pulse=hitNow?Math.max(0,1-(xt-KC_HIT)/.8):0;
   // Knochenbruch
