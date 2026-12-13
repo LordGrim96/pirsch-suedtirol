@@ -121,3 +121,4 @@ table.book tr.bad td{color:var(--bad)}
 ol.best{margin:.6em 0;padding-left:1.4em;line-height:1.7}
 ol.best b{color:var(--brass)}
 .actions{display:flex;gap:.5em;flex-wrap:wrap;position:sticky;bottom:-1.4em;background:var(--panel);padding:.8em 0 1.4em;margin-top:.4em;border-top:1px solid var(--line)}
+#touch.kc{display:none!important}

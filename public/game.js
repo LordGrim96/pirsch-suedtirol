@@ -634,7 +634,7 @@ function fire(){
   let a=animalAt(wx,wy);
   if(a&&!a.bird&&hitInfo(a,wx,wy).organ==='antler'){ say('Ins Geweih geschossen – kein Treffer, das Wild flüchtet!','#e5aa45',2.6);
     for(const o of animals){ if(o.state==='dead'||o.state==='fall') continue; if(Math.abs(o.x-wx)<650){ o.state='flee'; o.dir=o.x<wx?-1:1; o.speed=SP[o.sp].speed*(o.bird?1.8:3.2); if(o.bird) o.vy=-70; } } return; }
-  if(a&&killcamOn&&scene==='hunt'&&ads>.6){ startKillcam(a,wx,wy); return; }
+  if(a&&killcamOn&&scene==='hunt'){ startKillcam(a,wx,wy); return; } // Kugel-Kamera bei jedem Treffer (auch ohne Zielfernrohr)
   applyHit(a,wx,wy);
 }
 function hitFx(a,wx,wy,vital){
@@ -925,8 +925,9 @@ function startKillcam(a,wx,wy){
   kc={a,wx,wy,p,A,off,imp,dir,bone,organ,label,sub,frag,blood,cracks,ip,zMax,t:0,hitFx:false,vital};
   sfx.whoosh();
 }
-function endKillcam(){ if(!kc) return; const k=kc; kc=null; applyHit(k.a,k.wx,k.wy); }
+function endKillcam(){ if(!kc) return; const k=kc; kc=null; $('touch').classList.remove('kc'); applyHit(k.a,k.wx,k.wy); }
 function updateKillcam(dt){
+  $('touch').classList.add('kc');
   kc.t+=dt;
   if(kc.bird){ if(kc.t>=KC_FLY) endKillcam(); return; }
   const xt=kc.t-KC_FLY;
@@ -962,7 +963,7 @@ function drawKillcam(){
   }
   // 2) Röntgenblick
   const xt=t0-KC_FLY, p=k.p, A=k.A;
-  const K0=W*.62/(p.w*1.7), zf=1+.35*ease(Math.min(1,xt/KC_XRAY));
+  const K0=Math.min(W*.8,Math.max(W*.62,H*.85))/(p.w*1.7), zf=1+.35*ease(Math.min(1,xt/KC_XRAY));
   const bodyC={x:p.w*.05,y:A.by-p.h*.2}, f=Math.min(1,xt/(KC_HIT+.4));
   const cx=bodyC.x+(k.imp.x-bodyC.x)*ease(f), cy=bodyC.y+(k.imp.y-bodyC.y)*ease(f);
   const sh=(xt>KC_HIT&&xt<KC_HIT+.35)?(1-(xt-KC_HIT)/.35)*10:0;
@@ -1016,7 +1017,7 @@ function drawKillcam(){
 }
 let kcSil=null;
 function drawKcText(xt){
-  c.textAlign='right'; c.font='600 14px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText('Klick / Taste = überspringen · K = Kugel-Kamera aus',W-28,40);
+  c.textAlign='right'; c.font='600 14px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText(coarse?'Tippen = überspringen':'Klick / Taste = überspringen · K = Kugel-Kamera aus',W-28,40);
   if(xt>KC_HIT+.15){ const a2=Math.min(1,(xt-KC_HIT-.15)/.3); c.globalAlpha=a2; c.textAlign='center';
     c.font='800 54px "Barlow Condensed", system-ui, sans-serif'; c.fillStyle='rgba(0,0,0,.45)'; c.fillRect(W/2-360,H-150,720,82); c.fillStyle=kc.vital?'#ff6a55':'#f0b84a'; c.fillText(kc.label,W/2,H-100);
     c.font='600 20px Barlow, system-ui, sans-serif'; c.fillStyle='#e6eef4'; c.fillText(kc.sub+(kc.bone?' · '+kc.bone.name:''),W/2,H-76); c.globalAlpha=1; }
@@ -1188,7 +1189,7 @@ function endHunt(){ kc=null; bookHunt();
 }
 function togglePause(){
   if(scene!=='hunt') return; paused=!paused;
-  if(paused){rightHeld=false; aimLock=false; $('calTitle').textContent='Jagdkalender · '+MONTHS[month]; renderCal($('cal2'),month); show('calScr');}
+  if(paused){$('bKc').textContent='Kugel-Kamera: '+(killcamOn?'an':'aus'); rightHeld=false; aimLock=false; $('calTitle').textContent='Jagdkalender · '+MONTHS[month]; renderCal($('cal2'),month); show('calScr');}
   else show(null);
 }
 
@@ -1454,6 +1455,7 @@ $('tBreath').addEventListener('pointerdown',e=>{e.preventDefault(); breathKey=tr
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('tBreath').addEventListener(ev,()=>{breathKey=false;}));
 $('tShoot').onclick=fire; $('tReload').onclick=startReload;
 $('tCal').onclick=togglePause;
+$('bKc').onclick=()=>{killcamOn=!killcamOn; try{localStorage.setItem('pirsch_killcam',killcamOn?'1':'0');}catch(_){} $('bKc').textContent='Kugel-Kamera: '+(killcamOn?'an':'aus');};
 $('tDuck').onclick=()=>{touchDuck=!touchDuck; $('tDuck').setAttribute('aria-pressed',String(touchDuck));};
 // menu buttons
 $('bNew').onclick=()=>{ensureAudio(); draft=hunter?{...hunter}:draft; goCreate();};
