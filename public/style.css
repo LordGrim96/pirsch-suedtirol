@@ -14,7 +14,7 @@ img{max-width:100%}
 html{height:100%}
 html,body{background:var(--bg);color:var(--fg)}
 body{height:100%;box-sizing:border-box;font-family:var(--body);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:12px;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.stage{position:relative;width:min(100%,calc((100dvh - 24px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))*16/9));aspect-ratio:16/9;max-width:100%;container-type:size;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.6);user-select:none;-webkit-user-select:none}
+.stage{position:relative;width:min(100%,calc((100dvh - 24px)*16/9));aspect-ratio:16/9;max-width:100%;container-type:size;border-radius:10px;overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.6);user-select:none;-webkit-user-select:none}
 canvas#cv{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:none;touch-action:none}
 .screen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:3cqh 3cqw;overflow:auto;font-size:clamp(11px,1.5cqw,17px);background:rgba(8,12,9,.55)}
 .screen.title{justify-content:flex-start;background:linear-gradient(90deg,rgba(6,10,7,.86),rgba(6,10,7,.35) 55%,rgba(6,10,7,0))}
@@ -71,21 +71,30 @@ kbd{font-family:var(--body);font-size:.85em;border:1px solid var(--line);border-
 .res ul{margin:.2em 0 .9em;padding-left:1.2em;line-height:1.5}
 .src{font-size:.8em;color:var(--muted)}
 .src a{color:var(--muted)}
-#touch{position:absolute;right:1.5cqw;bottom:2cqh;display:none;gap:.5em;font-size:clamp(11px,1.6cqw,16px)}
-#touch button{min-width:4.2em;min-height:3em}
-@media (pointer:coarse){#touch.on{display:flex}}
+#touch{position:absolute;inset:0;display:none;pointer-events:none;font-size:clamp(12px,2.6cqmin,18px)}
+@media (pointer:coarse){#touch.on{display:block}}
+.tb{position:absolute;pointer-events:auto;touch-action:none;-webkit-tap-highlight-color:transparent;font:700 1em var(--body);color:var(--fg);background:rgba(20,28,22,.62);border:2px solid rgba(237,232,218,.35);border-radius:50%;width:15cqmin;height:15cqmin;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.tb:active,.tb[aria-pressed=true]{background:rgba(214,166,74,.55);border-color:var(--brass)}
+.tb.small{width:11cqmin;height:11cqmin;font-size:.85em}
+.tb.shoot{width:20cqmin;height:20cqmin;background:rgba(214,166,74,.85);color:#1b1407;border-color:#f0c878;font-size:1.15em}
+.tb.cal{border-radius:99px;width:auto;height:auto;padding:.5em 1em;font-size:.8em;top:calc(env(safe-area-inset-top,0px) + 2.5cqh);left:50%;transform:translateX(-50%)}
+#tShoot{right:3cqw;bottom:19cqh}
+#tAim{right:calc(5cqw + 20cqmin);bottom:19cqh}
+#tReload{right:3cqw;bottom:calc(21cqh + 20cqmin)}
+#tBreath{left:3cqw;bottom:32cqh}
+#tDuck{left:3cqw;bottom:calc(34cqh + 15cqmin)}
 .touchOnly{display:none}
 @media (pointer:coarse){.touchOnly{display:block}}
 #rotate{display:none}
-@media (pointer:coarse) and (orientation:portrait){
+@media (pointer:coarse) and (max-aspect-ratio:4/5){
   #rotate{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;text-align:center;background:#0d130f;color:#ede8da;font-family:var(--body);padding:24px}
   #rotate b{display:block;font-family:var(--display);font-size:28px;letter-spacing:.04em;text-transform:uppercase;margin-top:18px}
   #rotate span{color:#a9a48f}
   .rotIcon{width:56px;height:92px;margin:0 auto;border:4px solid #d9a94e;border-radius:12px;animation:rot 2.2s ease-in-out infinite}
   @keyframes rot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 }
-@media (pointer:coarse){#touch button{min-width:5em;min-height:3.4em;touch-action:manipulation}}
-@media (max-width:700px){.create,.brief{grid-template-columns:minmax(0,1fr)}}
+@media (pointer:coarse){body{padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}.stage{border-radius:0;box-shadow:none}}
+@container (max-width:760px){.create,.brief{grid-template-columns:minmax(0,1fr)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
 .steps{margin:.6em 0 1.2em;padding-left:1.3em;display:flex;flex-direction:column;gap:.55em;line-height:1.45}

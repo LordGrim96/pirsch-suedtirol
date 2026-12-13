@@ -1,6 +1,6 @@
 (()=>{
 'use strict';
-const W=1280,H=720,WORLD=2600,LT=472,LB=702;
+let W=1280; const H=720,WORLD=2600,LT=472,LB=702;
 const sc=y=>0.42+(y-LT)/(LB-LT)*0.78;
 const distM=y=>Math.round(280-(y-LT)/(LB-LT)*240);
 const lerp=(a,b,k)=>a+(b-a)*k, clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -40,7 +40,7 @@ const REV={
 const TOD={morgen:{name:'Morgen',spawn:.75},mittag:{name:'Mittag',spawn:1.7},abend:{name:'Abend',spawn:.7}};
 const WXN={klar:'Klar',nebel:'Nebel',regen:'Regen',schnee:'Schnee'};
 let revier='wald', tod='morgen', weather='klar', wind={dir:1,str:.4};
-let mode='pirsch', crouch=false, noise=0, touchDuck=false; const HS_X=(2600-1280)/2; // Hochsitz: Blickmitte, Schwenken nur ±380 px
+let mode='pirsch', crouch=false, noise=0, touchDuck=false; const HS_C=1300; // Hochsitz: Blickmitte in der Welt, Schwenken nur ±380 px
 function rollWeather(){
   const s=season(), pool=s==='winter'?['klar','klar','nebel','schnee','schnee']:revier==='alm'?['klar','klar','nebel','regen',...(month>=5?['schnee']:[])]:['klar','klar','klar','nebel','regen'];
   weather=pool[Math.floor(Math.random()*pool.length)];
@@ -626,7 +626,7 @@ function fire(){
   let wx,wy;
   if(ads>.6){const s=swayOff(); wx=aim.x+s.x+camX; wy=aim.y+s.y;}
   else {wx=aim.x+camX+(Math.random()-.5)*32; wy=aim.y+(Math.random()-.5)*32;}
-  chamber=0; spent=true; kick=1; flash=1; sfx.shot(); boltDelay=.32;
+  chamber=0; spent=true; kick=1; flash=1; sfx.shot(); boltDelay=.32; try{navigator.vibrate&&navigator.vibrate(40);}catch(_){}
   {const m=ads>.6?{x:aim.x,y:H+40}:toScreen(-560,-5);
    for(let i=0;i<7;i++) smoke.push({x:m.x+(Math.random()-.5)*20,y:m.y+(Math.random()-.5)*10,vx:(ads>.6?(Math.random()-.5)*60:-90-Math.random()*120),vy:-20-Math.random()*50,t:1.1+Math.random()*.8,sz:.5+Math.random()*.8});
    tracer={x0:m.x,y0:m.y,x1:wx-camX,y1:wy,t:.14}; ring=1;}
@@ -1204,7 +1204,7 @@ function update(dt){
     let pan=0; if(keys.a||keys.arrowleft) pan-=1; if(keys.d||keys.arrowright) pan+=1;
     if((inside&&!touchAim)||touchDrag){const e=80; if(aim.x<e) pan-=(e-aim.x)/e; if(aim.x>W-e) pan+=(aim.x-(W-e))/e;}
     crouch=mode==='pirsch'&&(keys.c||keys.shift||touchDuck);
-    const lo=mode==='hochsitz'?HS_X-380:0, hi=mode==='hochsitz'?HS_X+380:WORLD-W;
+    const lo=mode==='hochsitz'?Math.max(0,HS_C-W/2-380):0, hi=mode==='hochsitz'?Math.min(WORLD-W,HS_C-W/2+380):WORLD-W;
     camX=clamp(camX+pan*650*dt*(ads>.6?.3:1)*(crouch?.45:1)*(mode==='hochsitz'?.6:1),lo,hi);
     // Geräusch: Bewegung beim Pirschen, ducken = leiser, Hochsitz = fast lautlos
     const nT=Math.min(1,Math.abs(pan))*(mode==='hochsitz'?.12:crouch?.28:1)+(bolt>=0||reloadT>=0?.18:0);
@@ -1311,15 +1311,20 @@ function drawScope(){
   }
   if(scene==='tutorial') {c.fillText('≈ 100 m',cx-R*.72,cy+R*.62);}
 }
-function drawHUD(){
+let hudS=1;
+function drawHUD(){ c.save(); c.scale(hudS,hudS); drawHUDIn(W/hudS,H/hudS); c.restore(); }
+function drawHUDIn(W,H){
   if(!(scene==='hunt'||scene==='tutorial')) return;
   c.textAlign='left';
   // top-left
-  plate(18,18,388,70);
+  const narrow=W<1000; plate(18,18,narrow?Math.min(300,W-250):388,narrow?92:70);
   if(hunterPortrait) c.drawImage(hunterPortrait,26,26,54,54);
   c.font='700 24px "Barlow Condensed", system-ui, sans-serif'; c.fillStyle='#ede8da'; c.fillText(hunter?hunter.name:'',92,48);
   c.font='600 15px Barlow, system-ui, sans-serif'; c.fillStyle='#a8b0a0';
-  c.fillText(scene==='hunt'?REV[revier].name+' · '+MONTHS[month]+' · '+TOD[tod].name+' · '+Math.floor(timeLeft/60)+':'+String(Math.floor(timeLeft%60)).padStart(2,'0'):'Schießstand · 100 m',92,72);
+  const tm=Math.floor(timeLeft/60)+':'+String(Math.floor(timeLeft%60)).padStart(2,'0');
+  if(scene!=='hunt') c.fillText('Schießstand · 100 m',92,72);
+  else if(narrow){ c.fillText(REV[revier].name+' · '+TOD[tod].name,92,70); c.fillText(MONTHS[month]+' · '+tm,92,90); }
+  else c.fillText(REV[revier].name+' · '+MONTHS[month]+' · '+TOD[tod].name+' · '+tm,92,72);
   // top-right
   plate(W-218,18,200,70); c.textAlign='right';
   if(scene==='hunt'){ c.font='800 40px "Barlow Condensed", system-ui, sans-serif'; c.fillStyle='#d6a64a'; c.fillText(String(score),W-34,68); c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='#a8b0a0'; c.fillText('PUNKTE',W-34,36); }
@@ -1327,11 +1332,11 @@ function drawHUD(){
   if(scene==='hunt'){ plate(W-218,96,200,40); c.font='600 15px Barlow, system-ui, sans-serif'; c.fillStyle='#ede8da'; c.textAlign='left'; c.fillText(WXN[weather],W-204,122);
     c.textAlign='right'; c.fillText(Math.round(wind.str*6)+' m/s',W-62,122);
     c.save(); c.translate(W-44,117); c.scale(wind.dir,1); c.strokeStyle='#d6a64a'; c.fillStyle='#d6a64a'; c.lineWidth=2.5; c.beginPath(); c.moveTo(-10,0); c.lineTo(6,0); c.stroke(); c.beginPath(); c.moveTo(11,0); c.lineTo(3,-6); c.lineTo(3,6); c.fill(); c.restore();
-    c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText('J = Jagdkalender',W-24,154); }
+    if(!coarse){ c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='rgba(235,230,215,.55)'; c.fillText('J = Jagdkalender',W-24,154); } }
   // breath bar & ammo (bottom), hidden behind dialog in tutorial -> move up
   const by=H-74;
   if(scene==='hunt'){ plate(18,by-50,240,42); c.textAlign='left'; c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle='#a8b0a0';
-    c.fillText(mode==='hochsitz'?'HOCHSITZ · aufgelegt':crouch?'GEDUCKT · leise':'STEHEND · C = ducken',32,by-32);
+    c.fillText(mode==='hochsitz'?'HOCHSITZ · aufgelegt':crouch?'GEDUCKT · leise':coarse?'STEHEND':'STEHEND · C = ducken',32,by-32);
     c.fillStyle='rgba(255,255,255,.12)'; c.fillRect(32,by-24,210,7); c.fillStyle=noise>.6?'#e3604c':noise>.3?'#e5aa45':'#88c672'; c.fillRect(32,by-24,210*Math.min(1,noise),7); }
   c.textAlign='left'; plate(18,by,240,56);
   c.font='600 13px Barlow, system-ui, sans-serif'; c.fillStyle=gasp>0?'#e3604c':'#a8b0a0'; c.fillText(gasp>0?'ATEM · KEUCHT':breathKey&&ads>.6?'ATEM · ANGEHALTEN':'ATEM',32,by+22);
@@ -1343,7 +1348,7 @@ function drawHUD(){
   c.textAlign='right'; c.font='600 14px Barlow, system-ui, sans-serif'; c.fillStyle='#ede8da';
   c.fillText(reloadT>=0?'lädt nach …':bolt>=0||boltDelay>0?'repetiert …':'+'+reserve,W-32,by+34);
   // message
-  if(msg){ c.textAlign='center'; c.font='700 24px "Barlow Condensed", system-ui, sans-serif'; const tw=c.measureText(msg.text).width; const my=H-120;
+  if(msg){ c.textAlign='center'; c.font='700 24px "Barlow Condensed", system-ui, sans-serif'; const tw=c.measureText(msg.text).width; const my=coarse?H*.3:H-120;
     c.globalAlpha=Math.min(1,msg.t*2); plate(W/2-tw/2-18,my-30,tw+36,42); c.fillStyle=msg.col; c.fillText(msg.text,W/2,my); c.globalAlpha=1; }
 }
 function draw(){
@@ -1379,9 +1384,24 @@ function frame(ts){ const dt=Math.min(.05,(ts-lastT)/1000||0); lastT=ts; update(
 
 // ---------- input ----------
 const cv=$('cv'); c=cv.getContext('2d');
+// Spielfeld füllt den Bildschirm: Seitenverhältnis 0,85 (fast quadratisch, Fold aufgeklappt) bis 2,4 (Fold-Außendisplay quer)
+const coarse=matchMedia('(pointer:coarse)').matches;
+function fitStage(){
+  const vv=window.visualViewport, vw=vv?vv.width:innerWidth, vh=vv?vv.height:innerHeight;
+  const cs=getComputedStyle(document.body), aw=vw-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight), ah=vh-parseFloat(cs.paddingTop)-parseFloat(cs.paddingBottom);
+  const ar=clamp(aw/ah,.85,2.4); let w=aw, h=w/ar; if(h>ah){h=ah; w=h*ar;}
+  const st=$('stage'); st.style.width=Math.floor(w)+'px'; st.style.height=Math.floor(h)+'px';
+  hudS=clamp(600/h,1,1.7); // kleine Bildschirme: Anzeigen größer
+  const nW=Math.round(H*ar/2)*2;
+  if(nW!==W){ W=nW; cv.width=W; kcSil=null; kcBones=null; buildScenery(true); camX=clamp(camX,0,WORLD-W); if(target) target.x=camX+W/2; }
+}
+addEventListener('resize',fitStage); addEventListener('orientationchange',()=>setTimeout(fitStage,150)); if(window.visualViewport) visualViewport.addEventListener('resize',fitStage);
+document.addEventListener('fullscreenchange',()=>setTimeout(fitStage,100));
 function toCanvas(e){const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)/r.width*W, y:(e.clientY-r.top)/r.height*H};}
 cv.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'){ // Handy: Finger ziehen bewegt das Fadenkreuz relativ, damit der Finger das Wild nicht verdeckt
+    if(tps.has(e.pointerId)) tps.set(e.pointerId,toCanvas(e));
+    if(tps.size===2&&pinch0){ const [a,b]=[...tps.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(ads>.5) zoom=clamp(zoom0*d/pinch0,scope().z[0],scope().z[1]); return; }
     if(!touchDrag) return; const q=toCanvas(e), f=ads>.6?.45:1.1;
     aim={x:clamp(aim.x+(q.x-touchDrag.x)*f,0,W),y:clamp(aim.y+(q.y-touchDrag.y)*f,0,H)}; touchDrag=q; inside=true; return; }
   aim=toCanvas(e); inside=true;});
@@ -1420,11 +1440,12 @@ window.addEventListener('keydown',e=>{
 });
 window.addEventListener('keyup',e=>{const k=e.key.toLowerCase(); keys[k]=false; if(k===' ') breathKey=false;});
 window.addEventListener('blur',()=>{keys={}; breathKey=false; rightHeld=false;});
-let lastTouch=0, touchDrag=null;
-cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; lastTouch=performance.now(); ensureAudio();
+let lastTouch=0, touchDrag=null; const tps=new Map(); let pinch0=0, zoom0=4;
+cv.addEventListener('pointerdown',e=>{ if(e.pointerType!=='touch') return; lastTouch=performance.now(); ensureAudio(); tps.set(e.pointerId,toCanvas(e));
+  if(tps.size===2){ const [a,b]=[...tps.values()]; pinch0=Math.hypot(a.x-b.x,a.y-b.y); zoom0=zoom; touchDrag=null; return; }
   if(kc){ endKillcam(); return; }
   touchDrag=toCanvas(e); inside=true; });
-['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{ if(e.pointerType==='touch') touchDrag=null; }));
+['pointerup','pointercancel'].forEach(ev=>cv.addEventListener(ev,e=>{ if(e.pointerType==='touch'){ tps.delete(e.pointerId); touchDrag=null; pinch0=0; } }));
 // Vollbild + Querformat (Handy)
 $('bFull').onclick=async()=>{ ensureAudio(); try{ const el=document.documentElement; if(!document.fullscreenElement){ await (el.requestFullscreen?el.requestFullscreen():el.webkitRequestFullscreen&&el.webkitRequestFullscreen()); if(screen.orientation&&screen.orientation.lock) await screen.orientation.lock('landscape').catch(()=>{}); } else await document.exitFullscreen(); }catch(_){} };
 // touch buttons
@@ -1432,6 +1453,7 @@ $('tAim').onclick=()=>{touchAim=!touchAim; rightHeld=touchAim; $('tAim').setAttr
 $('tBreath').addEventListener('pointerdown',e=>{e.preventDefault(); breathKey=true;});
 ['pointerup','pointerleave','pointercancel'].forEach(ev=>$('tBreath').addEventListener(ev,()=>{breathKey=false;}));
 $('tShoot').onclick=fire; $('tReload').onclick=startReload;
+$('tCal').onclick=togglePause;
 $('tDuck').onclick=()=>{touchDuck=!touchDuck; $('tDuck').setAttribute('aria-pressed',String(touchDuck));};
 // menu buttons
 $('bNew').onclick=()=>{ensureAudio(); draft=hunter?{...hunter}:draft; goCreate();};
@@ -1454,6 +1476,7 @@ $('bResume').onclick=togglePause; $('bQuit').onclick=()=>{paused=false; endHunt(
 
 if(hunter){hunterPortrait=mk(120,120); portrait(hunterPortrait,look(hunter));}
 const _gt=goTutorial; goTutorial=function(){ if(!hunterPortrait&&hunter){hunterPortrait=mk(120,120); portrait(hunterPortrait,look(hunter));} _gt(); };
+fitStage();
 goTitle();
 requestAnimationFrame(frame);
 })();
